@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>打刻システム</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f8a4c">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f5f2;--ink:#1d2321;--sub:#5d6662;--line:#d6dad6;--card:#fff;--in:#1f8a4c;--out:#c2412d;--brk:#2c6fb7;--ret:#0f7f86;--warn:#b5361f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.screen{position:fixed;inset:0;display:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 18px;background:#e2e5e1;color:var(--ink)}
+button.primary{background:var(--ink);color:#fff}
+button.danger{background:var(--warn);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--brk);outline-offset:2px}
+input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-height:44px}
+.sub{color:var(--sub);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 待受画面 */
+#standby.on{display:grid;grid-template-columns:1.25fr 1fr}
+.sb-left{display:flex;flex-direction:column;justify-content:center;padding:clamp(24px,5vw,72px);gap:6px}
+.facility{font-size:20px;font-weight:700;color:var(--sub)}
+.cdate{font-size:clamp(22px,2.6vw,32px);font-weight:600}
+.ctime{font-size:clamp(64px,10vw,128px);font-weight:800;line-height:1;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.guide{font-size:clamp(20px,2.4vw,28px);font-weight:700;margin:28px 0 8px;padding:14px 18px;border-left:8px solid var(--in);background:#fff;border-radius:0 12px 12px 0}
+#scan{font-size:32px;font-weight:700;letter-spacing:.1em;text-align:center;max-width:420px;caret-color:transparent}
+.msg{min-height:1.6em;font-size:20px;font-weight:700;margin:6px 0 0}
+.msg.err{color:var(--warn)}
+.sb-right{background:#e9ebe7;display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,4vw,48px);gap:12px}
+.padlabel{font-weight:700;color:var(--sub)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pad button{font-size:30px;font-weight:700;min-height:72px;background:#fff;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.pad button.k-ok{background:var(--in);color:#fff;font-size:24px}
+.pad button.k-clr{font-size:20px}
+.adminbtn{align-self:flex-end;font-size:14px;background:transparent;color:var(--sub);border:1px solid #c9cdc8;margin-top:6px}
+/* 縦向き（スマホ・タブレット縦持ち） */
+@media (orientation:portrait){
+  #standby.on{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:start}
+  .sb-left{padding:16px 18px 8px;gap:2px}
+  .ctime{font-size:clamp(48px,15vw,110px)}
+  .guide{margin:12px 0 6px;font-size:clamp(16px,4.6vw,24px);padding:10px 14px}
+  #scan{font-size:26px;max-width:none}
+  .sb-right{justify-content:flex-start;padding:12px 18px 18px;gap:8px}
+  .pad{gap:8px}
+  .pad button{min-height:clamp(52px,8vh,80px);font-size:26px}
+}
+/* 横向きで高さが低い画面（スマホ横持ち） */
+@media (orientation:landscape) and (max-height:560px){
+  .sb-left{padding:10px 20px;gap:0}
+  .facility{font-size:13px}
+  .cdate{font-size:17px}
+  .ctime{font-size:clamp(36px,13vh,72px)}
+  .guide{margin:6px 0 4px;font-size:15px;padding:6px 12px;border-left-width:6px}
+  #scan{font-size:20px;min-height:38px;padding:4px 10px}
+  .msg{font-size:15px}
+  .sb-right{padding:8px 16px;gap:4px;justify-content:flex-start}
+  .padlabel{font-size:12px}
+  .pad{gap:5px}
+  .pad button{min-height:calc((100vh - 112px)/4);min-height:calc((100dvh - 112px)/4);font-size:20px;padding:2px}
+  .pad button.k-ok{font-size:17px}.pad button.k-clr{font-size:15px}
+  .adminbtn{min-height:30px;padding:2px 12px;font-size:12px;margin-top:2px}
+}
+
+/* 打刻画面 */
+#stamp.on{display:grid;grid-template-columns:1fr 1fr}
+.cam{position:relative;background:#111;overflow:hidden}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.oval{position:absolute;left:50%;top:46%;width:min(55%,320px);aspect-ratio:3/4;transform:translate(-50%,-50%);border:3px dashed rgba(255,255,255,.75);border-radius:50%;pointer-events:none}
+.camhint{position:absolute;left:0;right:0;top:14px;text-align:center;color:#fff;font-weight:700;text-shadow:0 1px 4px #000}
+.cammsg{position:absolute;left:16px;right:16px;bottom:16px;color:#fff;background:rgba(0,0,0,.65);padding:12px 16px;border-radius:10px;white-space:pre-line;font-size:18px}
+.cammsg.err{background:rgba(160,30,20,.9)}
+.cammsg.hide{display:none}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:fl .4s ease-out}
+@keyframes fl{from{opacity:.95}to{opacity:0}}
+.panel{display:flex;flex-direction:column;gap:12px;padding:clamp(16px,3vw,32px)}
+.whono{font-size:18px;color:var(--sub);font-weight:700}
+.whoname{font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1.15}
+.nowline{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.last{font-size:16px;color:var(--sub);background:#fff;border-radius:10px;padding:8px 12px}
+.btns{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px;min-height:220px}
+.sbtn{background:var(--c);color:#fff;font-size:clamp(26px,3.6vw,46px);font-weight:800;border-radius:18px;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.sbtn:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.2)}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#countdown{color:var(--sub);font-size:14px}
+.done{position:fixed;inset:0;background:rgba(244,245,242,.97);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
+.done.on{display:flex}
+.done img{width:min(300px,55vw);border-radius:12px;border:4px solid var(--c)}
+.done .dl{font-size:clamp(44px,7vw,72px);font-weight:800;color:var(--c);line-height:1.1}
+.done .dt{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+/* 縦向き：カメラを上、ボタンを下に */
+@media (orientation:portrait){
+  #stamp.on{grid-template-columns:1fr;grid-template-rows:minmax(220px,40vh) auto}
+  .panel{gap:8px;padding:14px 16px 18px}
+  .whono{font-size:14px}
+  .whoname{font-size:clamp(24px,7vw,40px)}
+  .nowline{font-size:18px}
+  .last{font-size:14px}
+  .btns{flex:none;min-height:0;grid-auto-rows:clamp(76px,13vh,150px);gap:10px}
+  .sbtn{font-size:clamp(22px,7vw,40px)}
+  .camhint{font-size:13px}
+}
+/* 横向きで高さが低い画面（スマホ横持ち） */
+@media (orientation:landscape) and (max-height:560px){
+  .panel{gap:5px;padding:8px 14px}
+  .whono{font-size:12px}
+  .whoname{font-size:22px}
+  .nowline{font-size:14px}
+  .last{font-size:12px;padding:3px 10px}
+  .btns{gap:8px;min-height:0;grid-auto-rows:minmax(56px,1fr)}
+  .sbtn{font-size:22px;border-radius:12px}
+  .foot button{min-height:36px;padding:4px 12px;font-size:14px}
+  #countdown{font-size:12px}
+  .camhint{font-size:12px;top:6px}
+  .cammsg{font-size:14px;padding:8px 12px}
+  .done img{width:min(180px,28vw)}
+  .done .dl{font-size:40px}
+  .done .dt{font-size:20px}
+}
+
+/* 管理画面 */
+#admin.on{display:flex;flex-direction:column}
+.ah{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 20px;background:var(--ink);color:#fff}
+.ah h1{font-size:20px;margin:0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.tabs button{background:transparent;color:#cfd5d1;min-height:40px}
+.tabs button.sel{background:#fff;color:var(--ink);font-weight:700}
+.abody{flex:1;overflow:auto;padding:20px;-webkit-user-select:text;user-select:text}
+.tab{display:none;max-width:1100px;margin:0 auto}
+.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:18px;margin:0 0 8px}
+.card p{margin:4px 0 10px}
+.row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:8px 0}
+.row label{display:flex;flex-direction:column;font-size:14px;color:var(--sub);gap:4px}
+.chk{display:flex;align-items:center;gap:8px;margin:10px 0}
+.chk input{width:22px;height:22px;min-height:0}
+.big{font-size:20px;font-weight:700}
+.warn{color:var(--warn);font-weight:700}
+.scroll{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;background:#fff}
+.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.tbl th{font-size:14px;color:var(--sub);font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--c);color:#fff;font-size:14px;font-weight:700}
+.thumb{width:72px;height:54px;object-fit:cover;border-radius:6px;background:#ddd;cursor:zoom-in;display:block}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 20px;margin:0}
+.kv dt{color:var(--sub)}.kv dd{margin:0;font-weight:600}
+.loglist{margin:0;padding-left:20px;font-size:14px}
+
+/* ダイアログ */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+.modal.on{display:flex}
+.mbox{background:#fff;border-radius:16px;padding:20px 22px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.mbox h3{margin:0 0 10px;font-size:20px}
+.mbox input{width:100%;font-size:24px;margin-top:8px}
+.mbtns{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.bigimg{width:100%;border-radius:10px}
+</style>
+</head>
+<body>
+
+<!-- 待受画面 -->
+<section id="standby" class="screen on">
+  <div class="sb-left">
+    <div id="facility" class="facility"></div>
+    <div id="clockDate" class="cdate"></div>
+    <div id="clockTime" class="ctime">--:--:--</div>
+    <p class="guide">職員証のバーコードを読み取ってください</p>
+    <input id="scan" autocomplete="off" autocorrect="off" spellcheck="false" inputmode="none" aria-label="職員番号">
+    <p id="sbMsg" class="msg"></p>
+  </div>
+  <div class="sb-right">
+    <div class="padlabel">バーコードがない場合は、職員番号を入力して「決定」</div>
+    <div class="pad" id="pad"></div>
+    <button id="adminBtn" class="adminbtn">管理</button>
+  </div>
+</section>
+
+<!-- 打刻画面 -->
+<section id="stamp" class="screen">
+  <div class="cam">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="oval"></div>
+    <div class="camhint">枠の中に顔を入れてボタンを押してください</div>
+    <div id="camMsg" class="cammsg">カメラを起動しています…</div>
+    <div id="flash" class="flash"></div>
+  </div>
+  <div class="panel">
+    <div><div id="whoNo" class="whono"></div><div id="whoName" class="whoname"></div></div>
+    <div class="nowline" id="stNow"></div>
+    <div id="lastStamp" class="last"></div>
+    <div class="btns" id="btns"></div>
+    <div class="foot"><button id="backBtn">やめる（戻る）</button><span id="countdown"></span></div>
+  </div>
+  <div id="done" class="done">
+    <img id="doneImg" alt="">
+    <div id="doneLabel" class="dl"></div>
+    <div id="doneTime" class="dt"></div>
+    <div id="doneName" class="big"></div>
+    <div class="sub">記録しました</div>
+  </div>
+</section>
+
+<!-- 管理画面 -->
+<section id="admin" class="screen">
+  <header class="ah">
+    <h1>管理画面</h1>
+    <nav class="tabs" id="tabs">
+      <button data-t="list">打刻一覧</button>
+      <button data-t="export">締め・書き出し</button>
+      <button data-t="staff">職員</button>
+      <button data-t="data">データ・設定</button>
+    </nav>
+    <button id="exitAdmin" class="primary" style="background:#fff;color:var(--ink)">打刻画面に戻る</button>
+  </header>
+  <main class="abody">
+
+    <div class="tab" id="t-list">
+      <div class="card">
+        <div class="row">
+          <label>日付<input type="date" id="lDate"></label>
+          <label>職員番号<input id="lNo" inputmode="numeric" placeholder="空欄ですべて"></label>
+          <button id="lGo" class="primary">表示</button>
+        </div>
+        <p id="lSum" class="big"></p>
+      </div>
+      <div class="scroll"><table class="tbl">
+        <thead><tr><th>時刻</th><th>職員番号</th><th>氏名</th><th>種別</th><th>写真</th></tr></thead>
+        <tbody id="lBody"></tbody>
+      </table></div>
+    </div>
+
+    <div class="tab" id="t-export">
+      <div class="card">
+        <h2>書き出す期間</h2>
+        <div class="row">
+          <label>対象月<input type="month" id="eMonth"></label>
+          <label>開始日<input type="date" id="eFrom"></label>
+          <label>終了日<input type="date" id="eTo"></label>
+        </div>
+        <p class="sub">月末の夜勤の退勤（翌月1日の朝）も含めたいときは、終了日を翌月1日にしてください。</p>
+        <p id="eCount" class="big"></p>
+      </div>
+      <div class="card">
+        <h2>① 集計用CSV（写真なし）</h2>
+        <p>Excelの集計マクロで読み込むためのデータです。1回の打刻が1行になり、職員番号順・時刻順に並びます。</p>
+        <button id="eCsv" class="primary">集計用CSVを書き出す</button>
+      </div>
+      <div class="card">
+        <h2>② 証跡データ（打刻記録＋写真）ZIP</h2>
+        <p>本人が打刻した証拠として保管するデータです。ZIPの中に打刻記録のCSV（dakoku_kiroku.csv）と写真フォルダ（photos）が入っています。</p>
+        <button id="eZip" class="primary">証跡データを書き出す</button>
+        <p id="eProg" class="sub"></p>
+      </div>
+      <div class="card">
+        <h2>書き出し履歴</h2>
+        <div id="eLog" class="sub"></div>
+      </div>
+    </div>
+
+    <div class="tab" id="t-staff">
+      <div class="card">
+        <h2>職員を追加・更新</h2>
+        <div class="row">
+          <label>職員番号<input id="sNo" autocomplete="off"></label>
+          <label>氏名<input id="sName" autocomplete="off"></label>
+          <button id="sAdd" class="primary">追加・更新</button>
+        </div>
+        <p class="sub">同じ職員番号で登録すると氏名を上書きします。</p>
+      </div>
+      <div class="card">
+        <h2>CSVで一括登録</h2>
+        <p class="sub">1列目に職員番号、2列目に氏名を入れたCSVを選んでください（1行目が見出しでも可。Excelで保存したShift_JISのCSVも読めます）。</p>
+        <div class="row"><input type="file" id="sFile" accept=".csv,text/csv"><button id="sExport">職員一覧をCSVで書き出す</button></div>
+      </div>
+      <div class="card">
+        <h2>登録済みの職員 <span id="sCount" class="sub"></span></h2>
+        <div class="scroll"><table class="tbl">
+          <thead><tr><th>職員番号</th><th>氏名</th><th></th></tr></thead>
+          <tbody id="sBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <div class="tab" id="t-data">
+      <div class="card"><h2>保存状況</h2><div id="dStat"></div></div>
+      <div class="card">
+        <h2>古いデータの削除</h2>
+        <p>指定した月より前の打刻と写真を削除します。証跡データを書き出してPCなどに保存済みか、必ず確認してください。</p>
+        <div class="row">
+          <label>この月より前を削除<input type="month" id="dMonth"></label>
+          <button id="dDel" class="danger">削除する</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>設定</h2>
+        <div class="row"><label>施設名（待受画面に表示）<input id="cFac"></label><button id="cFacSave">保存</button></div>
+        <div class="row"><label>管理者PIN（4〜8桁の数字）<input id="cPin" type="password" inputmode="numeric" autocomplete="new-password"></label><button id="cPinSave">変更</button></div>
+        <label class="chk"><input type="checkbox" id="cNoPhoto">カメラが使えないときは、写真なしでも打刻を記録する</label>
+        <div class="row"><button id="cFull">全画面表示にする</button></div>
+      </div>
+      <div class="card">
+        <h2>このアプリについて</h2>
+        <dl class="kv"><dt>バージョン</dt><dd id="appVer"></dd><dt>起動方法</dt><dd id="appMode"></dd><dt>オフライン起動</dt><dd id="appSw"></dd></dl>
+        <div class="row"><button id="cUpdate">更新を確認する</button></div>
+      </div>
+    </div>
+
+  </main>
+</section>
+
+<!-- ダイアログ -->
+<div id="modal" class="modal"><div class="mbox"><div id="mBody"></div><div class="mbtns"><button id="mCancel">キャンセル</button><button id="mOk" class="primary">OK</button></div></div></div>
+
+<script>
+{
+// ===== 基本設定 =====
+const TYPES=[
+  {c:'IN', l:'出勤',    col:'var(--in)'},
+  {c:'OUT',l:'退勤',    col:'var(--out)'},
+  {c:'BRK',l:'休憩',    col:'var(--brk)'},
+  {c:'RET',l:'休憩戻り',col:'var(--ret)'}
+];
+const TL=Object.fromEntries(TYPES.map(t=>[t.c,t.l]));
+const TC=Object.fromEntries(TYPES.map(t=>[t.c,t.col]));
+const AUTO_BACK_SEC=30;          // 打刻画面で操作がないとき待受に戻るまでの秒数
+const DOUBLE_MIN=10;             // 同じ種別を続けて押したときに確認する間隔（分）
+const CAM_KEEP_MIN=5;            // 最後の打刻からカメラを止めるまでの分数
+const PHOTO_W=640, PHOTO_Q=0.75; // 保存する写真の幅と画質
+
+const $=id=>document.getElementById(id);
+const pad2=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const hms=d=>`${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+const WD='日月火水木金土';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parseTs=s=>new Date(s.slice(0,4),s.slice(5,7)-1,s.slice(8,10),s.slice(11,13),s.slice(14,16),s.slice(17,19));
+const jpDate=s=>{const d=parseTs(s.length>10?s:s+' 00:00:00');return `${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）`;};
+
+// ===== データベース（タブレット内に保存） =====
+let db;
+function openDB(){return new Promise((res,rej)=>{
+  const r=indexedDB.open('dakoku_db',1);
+  r.onupgradeneeded=()=>{const d=r.result;
+    d.createObjectStore('staff',{keyPath:'no'});
+    const s=d.createObjectStore('stamps',{keyPath:'id'});s.createIndex('ts','ts');s.createIndex('no','no');
+    d.createObjectStore('photos',{keyPath:'id'});
+    d.createObjectStore('settings',{keyPath:'k'});};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+const store=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
+const pr=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+const getAll=s=>pr(store(s).getAll());
+const getOne=(s,k)=>pr(store(s).get(k));
+const putOne=(s,v)=>pr(store(s,'readwrite').put(v));
+const delOne=(s,k)=>pr(store(s,'readwrite').delete(k));
+const stampsBetween=(from,to)=>pr(store('stamps').index('ts').getAll(IDBKeyRange.bound(from+' 00:00:00',to+' 23:59:59')));
+function saveStamp(rec,blob){return new Promise((res,rej)=>{
+  const t=db.transaction(['stamps','photos'],'readwrite');
+  t.objectStore('stamps').put(rec);
+  if(blob)t.objectStore('photos').put({id:rec.id,blob});
+  t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});}
+
+const S={pin:'0000',facility:'宿泊所',allowNoPhoto:true,exports:[],seeded:false};
+async function loadSettings(){for(const r of await getAll('settings'))S[r.k]=r.v;}
+const setS=(k,v)=>{S[k]=v;return putOne('settings',{k,v});};
+let staff=new Map();
+async function loadStaff(){staff=new Map((await getAll('staff')).map(s=>[s.no,s]));}
+
+// ===== ダイアログ =====
+let modalOpen=false;
+function ask({html,ok='OK',cancel='キャンセル',input=null}){return new Promise(res=>{
+  modalOpen=true;
+  $('mBody').innerHTML=html+(input?`<input id="mIn" type="${input.type||'text'}" inputmode="${input.mode||'text'}" autocomplete="off">`:'');
+  $('mOk').textContent=ok;
+  $('mCancel').style.display=cancel?'':'none';$('mCancel').textContent=cancel||'';
+  $('modal').classList.add('on');
+  const mi=$('mIn');if(mi)setTimeout(()=>mi.focus(),60);
+  const done=v=>{$('modal').classList.remove('on');modalOpen=false;$('mOk').onclick=$('mCancel').onclick=null;res(v);};
+  $('mOk').onclick=()=>done({ok:true,value:mi?mi.value:''});
+  $('mCancel').onclick=()=>done({ok:false,value:''});
+  if(mi)mi.onkeydown=e=>{if(e.key==='Enter')$('mOk').click();};});}
+const info=html=>ask({html,cancel:null});
+
+function show(id){for(const s of document.querySelectorAll('.screen'))s.classList.toggle('on',s.id===id);}
+
+// ===== 時計 =====
+function tick(){const d=new Date();
+  $('clockTime').textContent=hms(d);
+  $('clockDate').textContent=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`;
+  $('stNow').textContent=`現在 ${hms(d)}`;}
+setInterval(tick,250);tick();
+
+// ===== 待受画面 =====
+const scan=$('scan');
+let msgTimer;
+function showSbMsg(t,err){const m=$('sbMsg');m.textContent=t;m.classList.toggle('err',!!err);clearTimeout(msgTimer);msgTimer=setTimeout(()=>{m.textContent='';},4000);}
+function keepFocus(){if($('standby').classList.contains('on')&&!modalOpen&&document.activeElement!==scan)scan.focus({preventScroll:true});}
+setInterval(keepFocus,700);
+scan.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();submitNo();}});
+const KEYS=['7','8','9','4','5','6','1','2','3','消去','0','決定'];
+$('pad').innerHTML=KEYS.map(k=>`<button data-k="${k}" class="${k==='決定'?'k-ok':k==='消去'?'k-clr':''}">${k}</button>`).join('');
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
+  if(k==='消去')scan.value='';else if(k==='決定')submitNo();else if(scan.value.length<20)scan.value+=k;
+  scan.focus({preventScroll:true});});
+function submitNo(){const no=scan.value.trim().replace(/\s/g,'');scan.value='';if(!no)return;
+  const st=staff.get(no);
+  if(!st){showSbMsg(`職員番号「${no}」は登録されていません`,true);return;}
+  openStamp(st);}
+
+// ===== カメラ =====
+let stream=null,camErr='',camStopTimer=null;
+async function startCam(){clearTimeout(camStopTimer);const v=$('video');
+  if(stream&&stream.active){if(v.srcObject!==stream)v.srcObject=stream;await v.play().catch(()=>{});return true;}
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('この開き方ではカメラを使えません（https または localhost で開く必要があります）。');
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
+    v.srcObject=stream;await v.play().catch(()=>{});return true;
+  }catch(e){stream=null;camErr=e.name==='NotAllowedError'?'カメラの使用が許可されていません。ブラウザの設定で許可してください。':(e.message||String(e));return false;}}
+function stopCam(){clearTimeout(camStopTimer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('video').srcObject=null;}
+function scheduleCamStop(){clearTimeout(camStopTimer);camStopTimer=setTimeout(stopCam,CAM_KEEP_MIN*60000);}
+function waitVideo(){const v=$('video');return new Promise(r=>{const t0=Date.now();(function w(){if(v.videoWidth>0)r(true);else if(Date.now()-t0>6000)r(false);else setTimeout(w,100);})();});}
+function capture(no,now,code){const v=$('video');
+  const W=PHOTO_W,H=Math.round(W*v.videoHeight/v.videoWidth);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.drawImage(v,0,0,W,H);
+  x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,H-34,W,34);
+  x.fillStyle='#fff';x.font='bold 18px sans-serif';x.textBaseline='middle';
+  x.fillText(`${ymd(now)} ${hms(now)}   No.${no}   ${TL[code]}`,10,H-17);
+  return new Promise(r=>c.toBlob(b=>r(b),'image/jpeg',PHOTO_Q));}
+
+// ===== 打刻画面 =====
+let cur=null,busy=false,lastRec=null,cdTimer=null,cdLeft=0;
+$('btns').innerHTML=TYPES.map(t=>`<button class="sbtn" data-c="${t.c}" style="--c:${t.col}">${t.l}</button>`).join('');
+const setBtns=on=>{for(const b of $('btns').children)b.disabled=!on;};
+function startCountdown(){cdLeft=AUTO_BACK_SEC;clearInterval(cdTimer);paintCd();
+  cdTimer=setInterval(()=>{if(modalOpen||busy)return;cdLeft--;paintCd();if(cdLeft<=0)backToStandby();},1000);}
+const paintCd=()=>{$('countdown').textContent=`操作がないと ${cdLeft} 秒で戻ります`;};
+$('stamp').addEventListener('pointerdown',()=>{cdLeft=AUTO_BACK_SEC;paintCd();});
+
+async function openStamp(st){
+  cur=st;busy=false;show('stamp');
+  $('done').classList.remove('on');
+  $('whoNo').textContent='職員番号 '+st.no;$('whoName').textContent=st.name+' さん';
+  const cm=$('camMsg');cm.textContent='カメラを起動しています…';cm.className='cammsg';
+  setBtns(false);startCountdown();
+  await renderLast(st.no);
+  const ok=await startCam();
+  if(cur!==st)return;
+  if(ok&&await waitVideo()){cm.classList.add('hide');setBtns(true);}
+  else{cm.textContent='カメラを起動できませんでした。'+(camErr?'\n'+camErr:'')+(S.allowNoPhoto?'\n写真なしで記録します。':'\n打刻できません。管理者に連絡してください。');cm.classList.add('err');setBtns(S.allowNoPhoto);}
+}
+async function renderLast(no){
+  const rs=await pr(store('stamps').index('no').getAll(IDBKeyRange.only(no)));
+  lastRec=rs.reduce((a,b)=>!a||b.ts>a.ts?b:a,null);
+  $('lastStamp').textContent=lastRec?`前回の打刻：${jpDate(lastRec.ts)} ${lastRec.ts.slice(11,16)}　${TL[lastRec.type]||lastRec.type}`:'前回の打刻：なし';}
+
+$('btns').addEventListener('click',e=>{const b=e.target.closest('.sbtn');if(b&&!b.disabled)doStamp(b.dataset.c);});
+async function doStamp(code){
+  if(busy||!cur)return;busy=true;
+  const st=cur,now=new Date();
+  let blob=null;
+  if(stream&&$('video').videoWidth){
+    const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
+    blob=await capture(st.no,now,code);}
+  if(!blob&&!S.allowNoPhoto){busy=false;return;}
+  if(lastRec&&lastRec.type===code&&now-parseTs(lastRec.ts)<DOUBLE_MIN*60000){
+    const r=await ask({html:`<h3>確認</h3><p>「${TL[code]}」は ${lastRec.ts.slice(11,16)} に記録済みです。<br>もう一度記録しますか？</p>`,ok:'記録する',cancel:'やめる'});
+    if(!r.ok){busy=false;cdLeft=AUTO_BACK_SEC;return;}}
+  const ts=ymd(now)+' '+hms(now);
+  const id=`${ts.replace(/\D/g,'')}_${st.no.replace(/[^\w-]/g,'_')}_${code}_${Math.random().toString(36).slice(2,6)}`;
+  const rec={id,no:st.no,name:st.name,type:code,ts,date:ymd(now),photo:!!blob,photoFile:blob?id+'.jpg':''};
+  try{await saveStamp(rec,blob);}
+  catch(e){await info(`<h3>記録できませんでした</h3><p>${esc(e.message||e)}</p><p>もう一度押してください。続く場合は管理者に連絡してください。</p>`);busy=false;return;}
+  clearInterval(cdTimer);
+  const img=$('doneImg');if(img.src)URL.revokeObjectURL(img.src);
+  if(blob){img.src=URL.createObjectURL(blob);img.style.display='';}else{img.removeAttribute('src');img.style.display='none';}
+  $('done').style.setProperty('--c',TC[code]);
+  $('doneLabel').textContent=TL[code];
+  $('doneTime').textContent=`${jpDate(ts)} ${ts.slice(11,16)}`;
+  $('doneName').textContent=st.name+' さん';
+  $('done').classList.add('on');
+  setTimeout(()=>{if(cur===st)backToStandby();},3000);
+}
+function backToStandby(){cur=null;busy=false;clearInterval(cdTimer);scheduleCamStop();show('standby');scan.value='';keepFocus();}
+$('backBtn').onclick=backToStandby;
+
+// ===== 管理画面 =====
+$('adminBtn').onclick=async()=>{
+  const r=await ask({html:'<h3>管理者PINを入力</h3>',ok:'開く',input:{type:'password',mode:'numeric'}});
+  if(!r.ok)return;
+  if(r.value===S.pin){stopCam();show('admin');tab('list');}else showSbMsg('PINが違います',true);};
+$('exitAdmin').onclick=()=>{thumbUrls.forEach(u=>URL.revokeObjectURL(u));thumbUrls=[];show('standby');$('facility').textContent=S.facility;keepFocus();};
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t);});
+function tab(t){for(const b of $('tabs').children)b.classList.toggle('sel',b.dataset.t===t);
+  for(const p of document.querySelectorAll('.tab'))p.classList.toggle('on',p.id==='t-'+t);
+  ({list:renderList,export:renderExport,staff:renderStaff,data:renderData})[t]();}
+
+// --- 打刻一覧
+let thumbUrls=[];
+async function renderList(){
+  thumbUrls.forEach(u=>URL.revokeObjectURL(u));thumbUrls=[];
+  if(!$('lDate').value)$('lDate').value=ymd(new Date());
+  const d=$('lDate').value,no=$('lNo').value.trim();
+  let rs=await stampsBetween(d,d);if(no)rs=rs.filter(r=>r.no===no);
+  rs.sort((a,b)=>a.ts<b.ts?-1:1);
+  $('lSum').textContent=`${jpDate(d)}　${rs.length}件`;
+  $('lBody').innerHTML=rs.map(r=>`<tr><td class="num">${esc(r.ts.slice(11))}</td><td>${esc(r.no)}</td><td>${esc(r.name)}</td><td><span class="tag" style="--c:${TC[r.type]||'#666'}">${esc(TL[r.type]||r.type)}</span></td><td>${r.photo?`<img class="thumb" data-id="${esc(r.id)}" alt="打刻時の写真">`:'<span class="sub">なし</span>'}</td></tr>`).join('')
+    ||'<tr><td colspan="5" class="sub">この日の打刻はありません</td></tr>';
+  for(const img of $('lBody').querySelectorAll('img[data-id]')){const p=await getOne('photos',img.dataset.id);if(p){const u=URL.createObjectURL(p.blob);thumbUrls.push(u);img.src=u;}}}
+$('lGo').onclick=renderList;
+$('lDate').onchange=renderList;
+$('lBody').addEventListener('click',e=>{const img=e.target.closest('img.thumb');if(img&&img.src)ask({html:`<img src="${img.src}" class="bigimg" alt="打刻時の写真">`,ok:'閉じる',cancel:null});});
+
+// --- 締め・書き出し
+function monthRange(m){const [y,mo]=m.split('-').map(Number);return [`${m}-01`,`${m}-${pad2(new Date(y,mo,0).getDate())}`];}
+function setMonth(m){$('eMonth').value=m;[$('eFrom').value,$('eTo').value]=monthRange(m);}
+function renderExport(){if(!$('eMonth').value){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);setMonth(`${d.getFullYear()}-${pad2(d.getMonth()+1)}`);}refreshCount();renderLog();}
+$('eMonth').onchange=()=>{if($('eMonth').value){setMonth($('eMonth').value);refreshCount();}};
+$('eFrom').onchange=$('eTo').onchange=refreshCount;
+async function refreshCount(){const f=$('eFrom').value,t=$('eTo').value;if(!f||!t)return [];
+  const rs=await stampsBetween(f,t);
+  $('eCount').textContent=`対象の打刻：${rs.length}件（写真 ${rs.filter(r=>r.photo).length}枚）`;return rs;}
+function fileTag(){const m=$('eMonth').value,f=$('eFrom').value,t=$('eTo').value;
+  if(m){const [a,b]=monthRange(m);if(a===f&&b===t)return m;}return `${f}_${t}`;}
+function renderLog(){const l=(S.exports||[]).slice().reverse();
+  $('eLog').innerHTML=l.length?'<ul class="loglist">'+l.map(x=>`<li>${esc(x.at)}　${x.kind==='zip'?'証跡データ':'集計用CSV'}　${esc(x.from)}〜${esc(x.to)}　${x.count}件</li>`).join('')+'</ul>':'まだ書き出していません';}
+async function logExport(kind,count){const l=(S.exports||[]).concat({kind,from:$('eFrom').value,to:$('eTo').value,count,at:ymd(new Date())+' '+hms(new Date()).slice(0,5)}).slice(-60);await setS('exports',l);renderLog();}
+const csvCell=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+const toCsv=rows=>'﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
+
+$('eCsv').onclick=async()=>{
+  const rs=(await refreshCount()).sort((a,b)=>a.no===b.no?(a.ts<b.ts?-1:1):a.no.localeCompare(b.no,'ja',{numeric:true}));
+  if(!rs.length){info('<p>この期間の打刻はありません。</p>');return;}
+  const rows=[['職員番号','氏名','打刻日','打刻時刻','種別コード','種別','写真','記録ID'],
+    ...rs.map(r=>[r.no,r.name,r.date,r.ts.slice(11),r.type,TL[r.type]||r.type,r.photo?'あり':'なし',r.id])];
+  download(new Blob([toCsv(rows)],{type:'text/csv'}),`打刻集計_${fileTag()}.csv`);
+  await logExport('csv',rs.length);};
+
+// ZIP（無圧縮）を作る
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRC[(c^u8[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+async function makeZip(files,onProg){
+  const enc=new TextEncoder(),parts=[],cen=[],d=new Date();let off=0;
+  const dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xffff;
+  const dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xffff;
+  for(let i=0;i<files.length;i++){
+    const f=files[i],nm=enc.encode(f.name),blob=f.blob;
+    const u8=new Uint8Array(await blob.arrayBuffer()),crc=crc32(u8),size=u8.length;
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);
+    h.setUint16(10,dt,true);h.setUint16(12,dd,true);h.setUint32(14,crc,true);h.setUint32(18,size,true);h.setUint32(22,size,true);
+    h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(h.buffer,nm,blob);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);
+    c.setUint16(12,dt,true);c.setUint16(14,dd,true);c.setUint32(16,crc,true);c.setUint32(20,size,true);c.setUint32(24,size,true);
+    c.setUint16(28,nm.length,true);c.setUint32(38,0,true);c.setUint32(42,off,true);
+    cen.push(c.buffer,nm);off+=30+nm.length+size;
+    if(onProg&&(i%10===0||i===files.length-1))onProg(i+1,files.length);}
+  let cs=0;for(const p of cen)cs+=p.byteLength;
+  const e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e.buffer],{type:'application/zip'});}
+
+$('eZip').onclick=async()=>{
+  const rs=(await refreshCount()).sort((a,b)=>a.ts<b.ts?-1:1);
+  if(!rs.length){info('<p>この期間の打刻はありません。</p>');return;}
+  const btn=$('eZip');btn.disabled=true;$('eProg').textContent='写真を集めています…';
+  try{
+    const rows=[['記録ID','職員番号','氏名','打刻日時','種別コード','種別','写真ファイル名'],
+      ...rs.map(r=>[r.id,r.no,r.name,r.ts,r.type,TL[r.type]||r.type,r.photo?'photos/'+r.photoFile:''])];
+    const files=[{name:'dakoku_kiroku.csv',blob:new Blob([toCsv(rows)])}];
+    let miss=0;
+    for(const r of rs){if(!r.photo)continue;const p=await getOne('photos',r.id);if(p)files.push({name:'photos/'+r.photoFile,blob:p.blob});else miss++;}
+    const zip=await makeZip(files,(i,n)=>{$('eProg').textContent=`ZIPを作成中… ${i} / ${n}`;});
+    download(zip,`打刻証跡_${fileTag()}.zip`);
+    $('eProg').textContent=`書き出しました（打刻 ${rs.length}件・写真 ${files.length-1}枚${miss?`・見つからない写真 ${miss}枚`:''}・${(zip.size/1048576).toFixed(1)} MB）`;
+    await logExport('zip',rs.length);
+  }catch(e){$('eProg').textContent='';info(`<h3>書き出しに失敗しました</h3><p>${esc(e.message||e)}</p>`);}
+  btn.disabled=false;};
+
+// --- 職員
+function renderStaff(){
+  const l=[...staff.values()].sort((a,b)=>a.no.localeCompare(b.no,'ja',{numeric:true}));
+  $('sCount').textContent=`${l.length}名`;
+  $('sBody').innerHTML=l.map(s=>`<tr><td>${esc(s.no)}</td><td>${esc(s.name)}</td><td><button data-no="${esc(s.no)}" class="sDel">削除</button></td></tr>`).join('')||'<tr><td colspan="3" class="sub">まだ登録されていません</td></tr>';}
+$('sAdd').onclick=async()=>{const no=$('sNo').value.trim().replace(/\s/g,''),name=$('sName').value.trim();
+  if(!no||!name){info('<p>職員番号と氏名の両方を入力してください。</p>');return;}
+  await putOne('staff',{no,name});await loadStaff();$('sNo').value=$('sName').value='';renderStaff();};
+$('sBody').addEventListener('click',async e=>{const b=e.target.closest('.sDel');if(!b)return;const s=staff.get(b.dataset.no);
+  const r=await ask({html:`<h3>職員を削除</h3><p>${esc(s.no)}　${esc(s.name)} さんを削除します。<br>これまでの打刻記録は消えません。</p>`,ok:'削除する'});
+  if(r.ok){await delOne('staff',s.no);await loadStaff();renderStaff();}});
+function parseCsvLine(line){const out=[];let cur='',q=false;
+  for(let i=0;i<line.length;i++){const ch=line[i];
+    if(q){if(ch==='"'){if(line[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+    else if(ch==='"')q=true;else if(ch===','){out.push(cur);cur='';}else cur+=ch;}
+  out.push(cur);return out;}
+$('sFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  const buf=await f.arrayBuffer();let text;
+  try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf);}catch{text=new TextDecoder('shift_jis').decode(buf);}
+  text=text.replace(/^﻿/,'');let n=0;
+  for(const line of text.split(/\r?\n/)){const c=parseCsvLine(line);const no=(c[0]||'').trim().replace(/\s/g,''),name=(c[1]||'').trim();
+    if(!no||!name||/番号|ID/i.test(no))continue;await putOne('staff',{no,name});n++;}
+  e.target.value='';await loadStaff();renderStaff();info(`<p>${n}名を登録しました。</p>`);};
+$('sExport').onclick=()=>{const l=[...staff.values()].sort((a,b)=>a.no.localeCompare(b.no,'ja',{numeric:true}));
+  download(new Blob([toCsv([['職員番号','氏名'],...l.map(s=>[s.no,s.name])])],{type:'text/csv'}),'職員一覧.csv');};
+
+// --- データ・設定
+const fmtSize=b=>b==null?'—':b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(1)+' MB';
+async function renderData(){
+  const [ns,np]=await Promise.all([pr(store('stamps').count()),pr(store('photos').count())]);
+  let est='取得できません',pers='不明';
+  try{const e=await navigator.storage.estimate();est=`${fmtSize(e.usage)} 使用中（上限の目安 ${fmtSize(e.quota)}）`;}catch{}
+  try{pers=await navigator.storage.persisted()?'保護あり（ブラウザが自動で消すことはありません）':'保護なし（容量が足りなくなるとブラウザが消す可能性があります）';}catch{}
+  const first=await new Promise(r=>{const q=store('stamps').index('ts').openCursor();q.onsuccess=()=>r(q.result?q.result.value.ts.slice(0,10):'—');q.onerror=()=>r('—');});
+  $('dStat').innerHTML=`<dl class="kv"><dt>打刻件数</dt><dd>${ns}件</dd><dt>写真</dt><dd>${np}枚</dd><dt>いちばん古い記録</dt><dd>${first}</dd><dt>使用容量</dt><dd>${est}</dd><dt>データの保護</dt><dd>${pers}</dd></dl>`;
+  if(!$('dMonth').value){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-12);$('dMonth').value=`${d.getFullYear()}-${pad2(d.getMonth()+1)}`;}
+  $('cFac').value=S.facility;$('cNoPhoto').checked=!!S.allowNoPhoto;$('cPin').value='';
+  $('appVer').textContent=APP_VERSION;
+  $('appMode').textContent=isApp()?'ホーム画面のアイコンから起動中':'ブラウザで表示中（ホーム画面に追加すると、アイコンから起動できます）';
+  $('appSw').textContent=navigator.serviceWorker&&navigator.serviceWorker.controller?'有効（ネットがなくても起動できます）':'無効（https または localhost で開くと有効になります）';}
+$('dDel').onclick=async()=>{const m=$('dMonth').value;if(!m)return;
+  const rs=await pr(store('stamps').index('ts').getAll(IDBKeyRange.upperBound(m+'-01 00:00:00',true)));
+  if(!rs.length){info('<p>削除の対象になるデータはありません。</p>');return;}
+  const zips=(S.exports||[]).filter(x=>x.kind==='zip');
+  const un=rs.filter(r=>!zips.some(z=>r.date>=z.from&&r.date<=z.to)).length;
+  const r=await ask({html:`<h3>データを削除します</h3><p>${m.replace('-','年')}月より前の打刻 <b>${rs.length}件</b>と、その写真を削除します。<b>元に戻せません。</b></p>${un?`<p class="warn">このうち ${un}件は、証跡データ（ZIP）を書き出した記録がありません。</p>`:''}<p>よろしければ「削除」と入力してください。</p>`,ok:'削除する',input:{}});
+  if(!r.ok)return;
+  if(r.value.trim()!=='削除'){info('<p>入力が一致しなかったため、削除しませんでした。</p>');return;}
+  await new Promise((res,rej)=>{const t=db.transaction(['stamps','photos'],'readwrite');const a=t.objectStore('stamps'),b=t.objectStore('photos');
+    for(const x of rs){a.delete(x.id);b.delete(x.id);}t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});
+  await renderData();info(`<p>${rs.length}件を削除しました。</p>`);};
+$('cFacSave').onclick=async()=>{await setS('facility',$('cFac').value.trim()||'宿泊所');info('<p>施設名を保存しました。</p>');};
+$('cPinSave').onclick=async()=>{const p=$('cPin').value.trim();
+  if(!/^\d{4,8}$/.test(p)){info('<p>PINは4〜8桁の数字にしてください。</p>');return;}
+  await setS('pin',p);$('cPin').value='';info('<p>管理者PINを変更しました。</p>');};
+$('cNoPhoto').onchange=()=>setS('allowNoPhoto',$('cNoPhoto').checked);
+$('cFull').onclick=()=>{const el=document.documentElement;(el.requestFullscreen?el.requestFullscreen():Promise.reject()).catch(()=>info('<p>この環境では全画面表示にできません。</p>'));};
+
+// ===== アプリ化（PWA）：オフライン起動と自動更新 =====
+const APP_VERSION='1.1.0';
+const isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
+let swReg=null,reloadPending=false;
+function reloadWhenIdle(){ // 打刻中や管理画面では再読み込みせず、待受画面に戻ってから更新する
+  if($('standby').classList.contains('on')&&!modalOpen)location.reload();
+  else setTimeout(reloadWhenIdle,5000);}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+  const hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloadPending){reloadPending=true;reloadWhenIdle();}});
+  setInterval(()=>{if(swReg&&navigator.onLine)swReg.update().catch(()=>{});},6*3600*1000);
+}
+$('cUpdate').onclick=async()=>{
+  if(!swReg){info('<p>この開き方では更新の確認ができません。</p>');return;}
+  if(!navigator.onLine){info('<p>インターネットにつながっていないため確認できません。</p>');return;}
+  try{await swReg.update();}catch{}
+  info(`<p>更新を確認しました（現在のバージョン ${APP_VERSION}）。</p><p>新しい版があれば、待受画面に戻ったときに自動で切り替わります。</p>`);};
+
+// ===== 画面を消さない・データを保護する =====
+let wake=null;
+async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen');}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake();});
+
+// ===== 起動 =====
+(async()=>{
+  try{
+    db=await openDB();await loadSettings();await loadStaff();
+    if(!S.seeded&&!staff.size){await putOne('staff',{no:'1001',name:'見本 太郎'});await putOne('staff',{no:'1002',name:'見本 花子'});await loadStaff();}
+    if(!S.seeded)await setS('seeded',true);
+  }catch(e){showSbMsg('データを保存する場所を開けませんでした：'+(e.message||e),true);}
+  $('facility').textContent=S.facility;
+  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch{}
+  keepAwake();keepFocus();
+})();
+}
+</script>
+</body>
+</html>
