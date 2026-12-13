@@ -126,6 +126,24 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
   .done .dt{font-size:20px}
 }
 
+/* ボタンの数に合わせた大きさ（l:1〜2個 m:3〜4個 s:5個以上） */
+.btns.one{grid-template-columns:1fr}
+.sbtn.wide{grid-column:1 / -1}
+.btns.l .sbtn{font-size:clamp(40px,6vw,80px)}
+.btns.m .sbtn{font-size:clamp(30px,4.4vw,56px)}
+@media (orientation:portrait){
+  .btns.l{grid-auto-rows:clamp(140px,26vh,300px)}
+  .btns.l .sbtn{font-size:clamp(34px,11vw,64px)}
+  .btns.m{grid-auto-rows:clamp(100px,17vh,210px)}
+  .btns.m .sbtn{font-size:clamp(26px,8.5vw,50px)}
+}
+@media (orientation:landscape) and (max-height:560px){
+  .btns.l .sbtn{font-size:36px}
+  .btns.m .sbtn{font-size:27px}
+}
+.btnchks{display:flex;flex-wrap:wrap;gap:4px 22px}
+.btnchks .tag{font-size:16px;padding:4px 14px}
+
 /* 管理画面 */
 #admin.on{display:flex;flex-direction:column}
 .ah{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 20px;background:var(--ink);color:#fff}
@@ -302,6 +320,12 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
         </div>
       </div>
       <div class="card">
+        <h2>打刻ボタンの表示</h2>
+        <p class="sub">打刻画面に出すボタンを選びます。表示する数に合わせて、ボタンの大きさは自動で変わります。非表示にしても、これまでの記録や書き出しには影響しません。</p>
+        <div id="cBtns" class="btnchks"></div>
+        <p id="cBtnsNote" class="sub"></p>
+      </div>
+      <div class="card">
         <h2>設定</h2>
         <div class="row"><label>施設名（待受画面に表示）<input id="cFac"></label><button id="cFacSave">保存</button></div>
         <div class="row"><label>管理者PIN（4〜8桁の数字）<input id="cPin" type="password" inputmode="numeric" autocomplete="new-password"></label><button id="cPinSave">変更</button></div>
@@ -441,7 +465,13 @@ function capture(no,now,code){const v=$('video');
 
 // ===== 打刻画面 =====
 let cur=null,busy=false,lastRec=null,cdTimer=null,cdLeft=0;
-$('btns').innerHTML=TYPES.map(t=>`<button class="sbtn" data-c="${t.c}" style="--c:${t.col}">${t.l}</button>`).join('');
+// 表示するボタン（管理画面で非表示にした種別を除く。新しく追加した種別は最初から表示される）
+const visibleTypes=()=>{const h=S.hiddenTypes||[];const v=TYPES.filter(t=>!h.includes(t.c));return v.length?v:TYPES.slice(0,1);};
+function renderBtns(){
+  const v=visibleTypes(),n=v.length,b=$('btns');
+  b.className='btns '+(n===1?'one l':n<=2?'l':n<=4?'m':'s');
+  b.innerHTML=v.map((t,i)=>`<button class="sbtn${n>1&&n%2===1&&i===n-1?' wide':''}" data-c="${t.c}" style="--c:${t.col}">${t.l}</button>`).join('');}
+renderBtns();
 const setBtns=on=>{for(const b of $('btns').children)b.disabled=!on;};
 function startCountdown(){cdLeft=AUTO_BACK_SEC;clearInterval(cdTimer);paintCd();
   cdTimer=setInterval(()=>{if(modalOpen||busy)return;cdLeft--;paintCd();if(cdLeft<=0)backToStandby();},1000);}
@@ -645,6 +675,9 @@ async function renderData(){
   $('dStat').innerHTML=`<dl class="kv"><dt>打刻件数</dt><dd>${ns}件</dd><dt>写真</dt><dd>${np}枚</dd><dt>いちばん古い記録</dt><dd>${first}</dd><dt>使用容量</dt><dd>${est}</dd><dt>データの保護</dt><dd>${pers}</dd></dl>`;
   if(!$('dMonth').value){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-12);$('dMonth').value=`${d.getFullYear()}-${pad2(d.getMonth()+1)}`;}
   $('cFac').value=S.facility;$('cNoPhoto').checked=!!S.allowNoPhoto;$('cPin').value='';
+  const hid=S.hiddenTypes||[];
+  $('cBtns').innerHTML=TYPES.map(t=>`<label class="chk"><input type="checkbox" data-c="${t.c}"${hid.includes(t.c)?'':' checked'}><span class="tag" style="--c:${t.col}">${t.l}</span></label>`).join('');
+  $('cBtnsNote').textContent=`打刻画面に ${visibleTypes().length} 個のボタンを表示しています。`;
   $('appVer').textContent=APP_VERSION;
   $('appMode').textContent=isApp()?'ホーム画面のアイコンから起動中':'ブラウザで表示中（ホーム画面に追加すると、アイコンから起動できます）';
   $('appSw').textContent=navigator.serviceWorker&&navigator.serviceWorker.controller?'有効（ネットがなくても起動できます）':'無効（https または localhost で開くと有効になります）';}
@@ -664,10 +697,15 @@ $('cPinSave').onclick=async()=>{const p=$('cPin').value.trim();
   if(!/^\d{4,8}$/.test(p)){info('<p>PINは4〜8桁の数字にしてください。</p>');return;}
   await setS('pin',p);$('cPin').value='';info('<p>管理者PINを変更しました。</p>');};
 $('cNoPhoto').onchange=()=>setS('allowNoPhoto',$('cNoPhoto').checked);
+$('cBtns').addEventListener('change',async e=>{const cb=e.target.closest('input[data-c]');if(!cb)return;
+  const hidden=TYPES.filter(t=>!$('cBtns').querySelector(`input[data-c="${t.c}"]`).checked).map(t=>t.c);
+  if(hidden.length===TYPES.length){cb.checked=true;info('<p>ボタンは1つ以上表示してください。</p>');return;}
+  await setS('hiddenTypes',hidden);renderBtns();
+  $('cBtnsNote').textContent=`打刻画面に ${TYPES.length-hidden.length} 個のボタンを表示しています。`;});
 $('cFull').onclick=()=>{const el=document.documentElement;(el.requestFullscreen?el.requestFullscreen():Promise.reject()).catch(()=>info('<p>この環境では全画面表示にできません。</p>'));};
 
 // ===== アプリ化（PWA）：オフライン起動と自動更新 =====
-const APP_VERSION='1.3.0';
+const APP_VERSION='1.4.0';
 const isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
 let swReg=null,reloadPending=false;
 function reloadWhenIdle(){ // 打刻中や管理画面では再読み込みせず、待受画面に戻ってから更新する
@@ -693,7 +731,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 // ===== 起動 =====
 (async()=>{
   try{
-    db=await openDB();await loadSettings();await loadStaff();
+    db=await openDB();await loadSettings();renderBtns();await loadStaff();
     if(!S.seeded&&!staff.size){await putOne('staff',{no:'1001',name:'見本 太郎'});await putOne('staff',{no:'1002',name:'見本 花子'});await loadStaff();}
     if(!S.seeded)await setS('seeded',true);
   }catch(e){showSbMsg('データを保存する場所を開けませんでした：'+(e.message||e),true);}

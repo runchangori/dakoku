@@ -1,6 +1,6 @@
 // 打刻システム サービスワーカー
 // プログラムを更新したら、下の VERSION を必ず書き換えてください（端末側が新しい版を取り込みます）。
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const CACHE = 'dakoku-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
