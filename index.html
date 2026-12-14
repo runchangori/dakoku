@@ -28,11 +28,6 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
 #standby.on{display:grid;grid-template-columns:1.25fr 1fr}
 .sb-left{display:flex;flex-direction:column;justify-content:center;padding:clamp(24px,5vw,72px);gap:6px}
 .facility{font-size:20px;font-weight:700;color:var(--sub)}
-.installbar{display:none;align-items:center;flex-wrap:wrap;gap:8px 14px;background:#fff;border:2px solid var(--in);border-radius:14px;padding:12px 14px;margin-bottom:14px;max-width:560px}
-.installbar.on{display:flex}
-.installbar p{margin:0;flex:1 1 240px;font-size:15px;font-weight:600;line-height:1.5}
-.installbar .ib-btn{background:var(--in);color:#fff;font-weight:700;text-decoration:none;border-radius:12px;padding:10px 18px;min-height:44px;display:inline-flex;align-items:center}
-.installbar .ib-x{background:transparent;color:var(--sub);min-height:36px;padding:4px 10px;font-size:14px}
 .cdate{font-size:clamp(22px,2.6vw,32px);font-weight:600}
 .ctime{font-size:clamp(64px,10vw,128px);font-weight:800;line-height:1;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .guide{font-size:clamp(20px,2.4vw,28px);font-weight:700;margin:28px 0 8px;padding:14px 18px;border-left:8px solid var(--in);background:#fff;border-radius:0 12px 12px 0}
@@ -73,6 +68,22 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
   .pad button.k-ok{font-size:17px}.pad button.k-clr{font-size:15px}
   .adminbtn{min-height:30px;padding:2px 12px;font-size:12px;margin-top:2px}
 }
+
+/* インストール画面（ブラウザで開いたとき） */
+#setup.on{display:flex;align-items:flex-start;justify-content:center;padding:24px}
+.su{background:#fff;border-radius:20px;padding:clamp(20px,4vw,40px);max-width:640px;width:100%;border:1px solid var(--line);margin:auto 0}
+.su-head{display:flex;align-items:center;gap:16px;margin-bottom:6px}
+.su-head img{width:64px;height:64px;border-radius:14px;flex:none}
+.su h1{font-size:clamp(22px,3vw,30px);margin:0;line-height:1.3}
+.su-steps{list-style:none;padding:0;margin:18px 0;display:grid;gap:8px}
+.su-steps li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:#f4f5f2;color:var(--sub);font-weight:600}
+.su-steps li b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#c9cdc8;color:#fff;flex:none}
+.su-steps li.cur{background:#e5f3ea;color:var(--ink)}
+.su-steps li.cur b,.su-steps li.past b{background:var(--in)}
+#suMsg{font-size:18px;font-weight:600;margin:6px 0 16px;line-height:1.6}
+.su-btn{display:flex;justify-content:center;align-items:center;text-align:center;width:100%;min-height:64px;padding:10px 16px;border-radius:14px;background:var(--in);color:#fff;font-size:clamp(18px,5vw,22px);font-weight:800;text-decoration:none;line-height:1.3}
+@media (max-width:480px){#setup.on{padding:12px}}
+.su-test{display:block;margin:20px auto 0;background:transparent;color:var(--sub);font-size:13px;text-decoration:underline;min-height:36px}
 
 /* 打刻画面 */
 #stamp.on{display:grid;grid-template-columns:1fr 1fr}
@@ -191,10 +202,25 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
 </head>
 <body>
 
+<!-- インストール画面（ブラウザで開いたときだけ表示） -->
+<section id="setup" class="screen">
+  <div class="su">
+    <div class="su-head"><img src="icon-192.png" alt=""><h1>打刻アプリのインストール</h1></div>
+    <ol class="su-steps" id="suSteps">
+      <li><b>1</b>Chromeで開く</li>
+      <li><b>2</b>「アプリとして入れる」を押す</li>
+      <li><b>3</b>出てきた画面で「インストール」を押す</li>
+      <li><b>4</b>ホーム画面の「打刻」アイコンから開く</li>
+    </ol>
+    <p id="suMsg"></p>
+    <div id="suAct"></div>
+    <button class="su-test" id="suTest">インストールせずにブラウザで試す（テスト用）</button>
+  </div>
+</section>
+
 <!-- 待受画面 -->
 <section id="standby" class="screen on">
   <div class="sb-left">
-    <div id="installBar" class="installbar"><p id="ibMsg"></p><span id="ibAct"></span><button class="ib-x" id="ibClose" aria-label="閉じる">閉じる</button></div>
     <div id="facility" class="facility"></div>
     <div id="clockDate" class="cdate"></div>
     <div id="clockTime" class="ctime">--:--:--</div>
@@ -711,38 +737,49 @@ $('cBtns').addEventListener('change',async e=>{const cb=e.target.closest('input[
 $('cFull').onclick=()=>{const el=document.documentElement;(el.requestFullscreen?el.requestFullscreen():Promise.reject()).catch(()=>info('<p>この環境では全画面表示にできません。</p>'));};
 
 // ===== アプリ化（PWA）：オフライン起動と自動更新 =====
-const APP_VERSION='1.5.1';
+const APP_VERSION='1.6.0';
 const isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
 
-// ===== インストールの案内（ブラウザのタブで開いたときだけ表示） =====
-let installEvt=null,ibClosed=false;
+// ===== インストール画面（ブラウザで開いたとき） =====
+// アイコンから開いたときは打刻画面、ブラウザで開いたときはインストール画面を出す。
+// Androidでは必ず「Chromeで開く」を経由させ、Chromeで ?setup=1 付きで開いたときだけ「アプリとして入れる」を出す。
+let installEvt=null,suWaitOver=false;
 const UA=navigator.userAgent;
 const isAndroid=/Android/i.test(UA);
+const isIOS=/iPhone|iPad|iPod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isChrome=(()=>{const br=(navigator.userAgentData&&navigator.userAgentData.brands||[]).map(b=>b.brand);
   if(br.length)return br.includes('Google Chrome');
   return /Chrome\/\d+/.test(UA)&&!/EdgA|Edg\/|SamsungBrowser|OPR|Opera|Firefox|YaBrowser|UCBrowser|Line\/|; wv\)/i.test(UA);})();
-function updateInstallBar(){
-  const bar=$('installBar');
-  if(isApp()||ibClosed){bar.classList.remove('on');return;}
-  const act=$('ibAct');act.innerHTML='';
-  if(isAndroid&&!isChrome){ // Chrome以外のブラウザ（Chromium系を含む）では入れさせず、Chromeへ案内する
-    $('ibMsg').textContent='打刻アプリはChromeで使います。下のボタンでChromeを開いてから、インストールしてください。';
-    const a=document.createElement('a');a.className='ib-btn';a.textContent='Chromeで開く';
-    a.href=`intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+const setupParam=new URLSearchParams(location.search).has('setup');
+const browserTest=()=>{try{return sessionStorage.getItem('dakoku_browser_test')==='1';}catch{return false;}};
+function suStep(n){[...$('suSteps').children].forEach((li,i)=>{li.classList.toggle('cur',i===n-1);li.classList.toggle('past',i<n-1);});}
+function updateSetup(){
+  if(!$('setup').classList.contains('on'))return;
+  const act=$('suAct'),msg=$('suMsg');act.innerHTML='';
+  if(isAndroid&&(!setupParam||!isChrome)){
+    suStep(1);msg.textContent='打刻アプリはChromeに入れて使います。下のボタンを押すと、Chromeでこのページが開きます。';
+    const a=document.createElement('a');a.className='su-btn';a.textContent='Chromeで開いてインストール';
+    a.href=`intent://${location.host}${location.pathname}?setup=1#Intent;scheme=https;package=com.android.chrome;end`;
     act.appendChild(a);
   }else if(installEvt){
-    $('ibMsg').textContent='このタブレットに打刻アプリとして入れると、ホーム画面のアイコンから開けるようになります。';
-    const b=document.createElement('button');b.className='ib-btn';b.textContent='アプリとして入れる';
-    b.onclick=async()=>{const ev=installEvt;installEvt=null;try{await ev.prompt();await ev.userChoice;}catch{}updateInstallBar();};
+    suStep(2);msg.textContent='下の「アプリとして入れる」を押し、出てきた画面で「インストール」を押してください。';
+    const b=document.createElement('button');b.className='su-btn';b.textContent='アプリとして入れる';
+    b.onclick=async()=>{const ev=installEvt;installEvt=null;suStep(3);try{await ev.prompt();await ev.userChoice;}catch{}updateSetup();};
     act.appendChild(b);
+  }else if(!suWaitOver){
+    suStep(2);msg.textContent='準備しています…';
+  }else if(isIOS){
+    suStep(2);msg.textContent='Safariの共有ボタン（□に↑）を押し、「ホーム画面に追加」で入れてください。';
   }else{
-    $('ibMsg').textContent='インストール済みなら、ホーム画面の「打刻」アイコンから開いてください。まだの場合は、Chromeのメニュー（︙）→「ホーム画面に追加」→「インストール」で入れられます。';
-  }
-  bar.classList.add('on');}
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();if(isAndroid&&!isChrome)return;installEvt=e;updateInstallBar();});
-window.addEventListener('appinstalled',()=>{installEvt=null;updateInstallBar();
-  info('<h3>インストールしました</h3><p>ホーム画面に「打刻」アイコンが追加されました。このタブを閉じて、アイコンから開いてください。</p>');});
-$('ibClose').onclick=()=>{ibClosed=true;updateInstallBar();};
+    suStep(2);msg.textContent='「アプリとして入れる」ボタンが出ない場合は、すでにインストールされています。このタブを閉じて、ホーム画面の「打刻」アイコンから開いてください。まだ入れていない場合は、Chromeのメニュー（︙）→「ホーム画面に追加」→「インストール」で入れられます。';
+  }}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();if(isAndroid&&!isChrome)return;installEvt=e;updateSetup();});
+window.addEventListener('appinstalled',()=>{installEvt=null;suStep(4);$('suAct').innerHTML='';
+  $('suMsg').textContent='インストールしました。このタブを閉じて、ホーム画面に追加された緑の「打刻」アイコンから開いてください。';});
+$('suTest').onclick=()=>{try{sessionStorage.setItem('dakoku_browser_test','1');}catch{}show('standby');keepFocus();};
+function startScreen(){
+  if(isApp()||browserTest())return;
+  show('setup');updateSetup();setTimeout(()=>{suWaitOver=true;updateSetup();},3000);}
 let swReg=null,reloadPending=false;
 function reloadWhenIdle(){ // 打刻中や管理画面では再読み込みせず、待受画面に戻ってから更新する
   if($('standby').classList.contains('on')&&!modalOpen)location.reload();
@@ -773,7 +810,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   }catch(e){showSbMsg('データを保存する場所を開けませんでした：'+(e.message||e),true);}
   $('facility').textContent=S.facility;
   try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch{}
-  keepAwake();keepFocus();updateInstallBar();
+  keepAwake();startScreen();keepFocus();
 })();
 }
 </script>
