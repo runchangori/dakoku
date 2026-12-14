@@ -711,7 +711,7 @@ $('cBtns').addEventListener('change',async e=>{const cb=e.target.closest('input[
 $('cFull').onclick=()=>{const el=document.documentElement;(el.requestFullscreen?el.requestFullscreen():Promise.reject()).catch(()=>info('<p>この環境では全画面表示にできません。</p>'));};
 
 // ===== アプリ化（PWA）：オフライン起動と自動更新 =====
-const APP_VERSION='1.5.0';
+const APP_VERSION='1.5.1';
 const isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
 
 // ===== インストールの案内（ブラウザのタブで開いたときだけ表示） =====
@@ -725,21 +725,21 @@ function updateInstallBar(){
   const bar=$('installBar');
   if(isApp()||ibClosed){bar.classList.remove('on');return;}
   const act=$('ibAct');act.innerHTML='';
-  if(installEvt){
-    $('ibMsg').textContent='このタブレットに打刻アプリとして入れると、ホーム画面のアイコンから開けるようになります。';
-    const b=document.createElement('button');b.className='ib-btn';b.textContent='アプリとして入れる';
-    b.onclick=async()=>{const ev=installEvt;installEvt=null;try{await ev.prompt();await ev.userChoice;}catch{}updateInstallBar();};
-    act.appendChild(b);
-  }else if(isAndroid&&!isChrome){
+  if(isAndroid&&!isChrome){ // Chrome以外のブラウザ（Chromium系を含む）では入れさせず、Chromeへ案内する
     $('ibMsg').textContent='打刻アプリはChromeで使います。下のボタンでChromeを開いてから、インストールしてください。';
     const a=document.createElement('a');a.className='ib-btn';a.textContent='Chromeで開く';
     a.href=`intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
     act.appendChild(a);
+  }else if(installEvt){
+    $('ibMsg').textContent='このタブレットに打刻アプリとして入れると、ホーム画面のアイコンから開けるようになります。';
+    const b=document.createElement('button');b.className='ib-btn';b.textContent='アプリとして入れる';
+    b.onclick=async()=>{const ev=installEvt;installEvt=null;try{await ev.prompt();await ev.userChoice;}catch{}updateInstallBar();};
+    act.appendChild(b);
   }else{
     $('ibMsg').textContent='インストール済みなら、ホーム画面の「打刻」アイコンから開いてください。まだの場合は、Chromeのメニュー（︙）→「ホーム画面に追加」→「インストール」で入れられます。';
   }
   bar.classList.add('on');}
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;updateInstallBar();});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();if(isAndroid&&!isChrome)return;installEvt=e;updateInstallBar();});
 window.addEventListener('appinstalled',()=>{installEvt=null;updateInstallBar();
   info('<h3>インストールしました</h3><p>ホーム画面に「打刻」アイコンが追加されました。このタブを閉じて、アイコンから開いてください。</p>');});
 $('ibClose').onclick=()=>{ibClosed=true;updateInstallBar();};
