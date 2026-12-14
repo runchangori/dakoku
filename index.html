@@ -28,6 +28,11 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
 #standby.on{display:grid;grid-template-columns:1.25fr 1fr}
 .sb-left{display:flex;flex-direction:column;justify-content:center;padding:clamp(24px,5vw,72px);gap:6px}
 .facility{font-size:20px;font-weight:700;color:var(--sub)}
+.installbar{display:none;align-items:center;flex-wrap:wrap;gap:8px 14px;background:#fff;border:2px solid var(--in);border-radius:14px;padding:12px 14px;margin-bottom:14px;max-width:560px}
+.installbar.on{display:flex}
+.installbar p{margin:0;flex:1 1 240px;font-size:15px;font-weight:600;line-height:1.5}
+.installbar .ib-btn{background:var(--in);color:#fff;font-weight:700;text-decoration:none;border-radius:12px;padding:10px 18px;min-height:44px;display:inline-flex;align-items:center}
+.installbar .ib-x{background:transparent;color:var(--sub);min-height:36px;padding:4px 10px;font-size:14px}
 .cdate{font-size:clamp(22px,2.6vw,32px);font-weight:600}
 .ctime{font-size:clamp(64px,10vw,128px);font-weight:800;line-height:1;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .guide{font-size:clamp(20px,2.4vw,28px);font-weight:700;margin:28px 0 8px;padding:14px 18px;border-left:8px solid var(--in);background:#fff;border-radius:0 12px 12px 0}
@@ -189,6 +194,7 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
 <!-- 待受画面 -->
 <section id="standby" class="screen on">
   <div class="sb-left">
+    <div id="installBar" class="installbar"><p id="ibMsg"></p><span id="ibAct"></span><button class="ib-x" id="ibClose" aria-label="閉じる">閉じる</button></div>
     <div id="facility" class="facility"></div>
     <div id="clockDate" class="cdate"></div>
     <div id="clockTime" class="ctime">--:--:--</div>
@@ -705,8 +711,38 @@ $('cBtns').addEventListener('change',async e=>{const cb=e.target.closest('input[
 $('cFull').onclick=()=>{const el=document.documentElement;(el.requestFullscreen?el.requestFullscreen():Promise.reject()).catch(()=>info('<p>この環境では全画面表示にできません。</p>'));};
 
 // ===== アプリ化（PWA）：オフライン起動と自動更新 =====
-const APP_VERSION='1.4.0';
+const APP_VERSION='1.5.0';
 const isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
+
+// ===== インストールの案内（ブラウザのタブで開いたときだけ表示） =====
+let installEvt=null,ibClosed=false;
+const UA=navigator.userAgent;
+const isAndroid=/Android/i.test(UA);
+const isChrome=(()=>{const br=(navigator.userAgentData&&navigator.userAgentData.brands||[]).map(b=>b.brand);
+  if(br.length)return br.includes('Google Chrome');
+  return /Chrome\/\d+/.test(UA)&&!/EdgA|Edg\/|SamsungBrowser|OPR|Opera|Firefox|YaBrowser|UCBrowser|Line\/|; wv\)/i.test(UA);})();
+function updateInstallBar(){
+  const bar=$('installBar');
+  if(isApp()||ibClosed){bar.classList.remove('on');return;}
+  const act=$('ibAct');act.innerHTML='';
+  if(installEvt){
+    $('ibMsg').textContent='このタブレットに打刻アプリとして入れると、ホーム画面のアイコンから開けるようになります。';
+    const b=document.createElement('button');b.className='ib-btn';b.textContent='アプリとして入れる';
+    b.onclick=async()=>{const ev=installEvt;installEvt=null;try{await ev.prompt();await ev.userChoice;}catch{}updateInstallBar();};
+    act.appendChild(b);
+  }else if(isAndroid&&!isChrome){
+    $('ibMsg').textContent='打刻アプリはChromeで使います。下のボタンでChromeを開いてから、インストールしてください。';
+    const a=document.createElement('a');a.className='ib-btn';a.textContent='Chromeで開く';
+    a.href=`intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+    act.appendChild(a);
+  }else{
+    $('ibMsg').textContent='インストール済みなら、ホーム画面の「打刻」アイコンから開いてください。まだの場合は、Chromeのメニュー（︙）→「ホーム画面に追加」→「インストール」で入れられます。';
+  }
+  bar.classList.add('on');}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;updateInstallBar();});
+window.addEventListener('appinstalled',()=>{installEvt=null;updateInstallBar();
+  info('<h3>インストールしました</h3><p>ホーム画面に「打刻」アイコンが追加されました。このタブを閉じて、アイコンから開いてください。</p>');});
+$('ibClose').onclick=()=>{ibClosed=true;updateInstallBar();};
 let swReg=null,reloadPending=false;
 function reloadWhenIdle(){ // 打刻中や管理画面では再読み込みせず、待受画面に戻ってから更新する
   if($('standby').classList.contains('on')&&!modalOpen)location.reload();
@@ -737,7 +773,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   }catch(e){showSbMsg('データを保存する場所を開けませんでした：'+(e.message||e),true);}
   $('facility').textContent=S.facility;
   try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch{}
-  keepAwake();keepFocus();
+  keepAwake();keepFocus();updateInstallBar();
 })();
 }
 </script>
