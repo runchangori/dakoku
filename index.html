@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#f4f5f2;--ink:#1d2321;--sub:#5d6662;--line:#d6dad6;--card:#fff;--in:#1f8a4c;--out:#c2412d;--brk:#2c6fb7;--ret:#0f7f86;--go:#7b4fa8;--back:#a0457c;--warn:#b5361f}
+:root{--bg:#f4f5f2;--ink:#1d2321;--sub:#5d6662;--line:#d6dad6;--card:#fff;--in:#1f8a4c;--out:#c2412d;--brk:#2c6fb7;--ret:#0f7f86;--go:#7b4fa8;--back:#a0457c;--fix:#b8741a;--warn:#b5361f}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -160,6 +160,32 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
 .btnchks{display:flex;flex-wrap:wrap;gap:4px 22px}
 .btnchks .tag{font-size:16px;padding:4px 14px}
 
+/* 修正の申請画面 */
+#fix.on{display:block}
+.fx{max-width:860px;margin:0 auto;padding:clamp(14px,3vw,28px)}
+.fx-head{display:flex;align-items:center;gap:16px;margin-bottom:10px}
+.fx-head img{width:96px;height:72px;object-fit:cover;border-radius:10px;border:3px solid var(--fix);background:#ddd}
+.fx-title{font-size:clamp(24px,3.4vw,34px);font-weight:800;color:var(--fix)}
+.fx-who{font-size:18px;font-weight:700}
+.fx-sec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0}
+.fx-sec h3{margin:0 0 10px;font-size:18px}
+.fx-arrow{text-align:center;font-size:20px;font-weight:800;color:var(--fix)}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{min-height:52px;font-size:19px;font-weight:700;background:#eef0ec;border:2px solid transparent;padding:8px 18px}
+.seg button.sel{background:var(--fix);color:#fff}
+.fx-other{display:none;width:100%;margin-top:10px;font-size:18px}
+.fx-other.on{display:block}
+.fx-dt{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.fx-dt input{font-size:20px;min-height:52px}
+.fx-dt.off{opacity:.35;pointer-events:none}
+.fx-recent{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.fx-recent span{font-size:14px;color:var(--sub);width:100%}
+.fx-recent button{min-height:40px;font-size:15px;background:#fff;border:1px solid var(--line);padding:6px 12px}
+.fx-recent button.sel{border:2px solid var(--fix);background:#fbf3e7}
+#fxMemo{width:100%;font:inherit;font-size:18px;padding:10px;border:1px solid var(--line);border-radius:10px}
+.fx-btns{display:flex;gap:12px;justify-content:space-between;margin-top:8px}
+.fx-send{flex:1;min-height:64px;font-size:24px;font-weight:800;background:var(--fix);color:#fff}
+
 /* 管理画面 */
 #admin.on{display:flex;flex-direction:column}
 .ah{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 20px;background:var(--ink);color:#fff}
@@ -260,6 +286,39 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
   </div>
 </section>
 
+<!-- 修正の申請画面 -->
+<section id="fix" class="screen">
+  <div class="fx">
+    <div class="fx-head"><img id="fxImg" alt=""><div><div class="fx-title">修正の申請</div><div id="fxWho" class="fx-who"></div></div></div>
+    <div class="fx-sec">
+      <h3>① 記録された内容（修正前）</h3>
+      <div class="fx-recent" id="fxRecent"></div>
+      <div class="seg" id="fxKB"></div>
+      <input id="fxKBo" class="fx-other" placeholder="その他の内容（例：休憩）" autocomplete="off">
+      <div class="fx-dt" id="fxDTB"><input type="date" id="fxDB" aria-label="修正前の日付"><input type="time" id="fxTB" aria-label="修正前の時刻"></div>
+    </div>
+    <div class="fx-arrow">↓　へ修正</div>
+    <div class="fx-sec">
+      <h3>② 正しい内容（修正後）</h3>
+      <div class="seg" id="fxKA"></div>
+      <input id="fxKAo" class="fx-other" placeholder="その他の内容（例：休憩戻り）" autocomplete="off">
+      <div class="fx-dt"><input type="date" id="fxDA" aria-label="修正後の日付"><input type="time" id="fxTA" aria-label="修正後の時刻"></div>
+    </div>
+    <div class="fx-sec">
+      <h3>③ 理由</h3>
+      <div class="seg" id="fxR"></div>
+      <input id="fxRo" class="fx-other" placeholder="その他の理由" autocomplete="off">
+    </div>
+    <div class="fx-sec">
+      <h3>④ 連絡したいこと（なくても大丈夫です）</h3>
+      <textarea id="fxMemo" rows="3"></textarea>
+    </div>
+    <p id="fxErr" class="msg err"></p>
+    <div class="fx-btns"><button id="fxCancel">やめる</button><button id="fxSend" class="fx-send">申請する</button></div>
+    <p id="fxCd" class="sub"></p>
+  </div>
+</section>
+
 <!-- 管理画面 -->
 <section id="admin" class="screen">
   <header class="ah">
@@ -267,6 +326,7 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
     <nav class="tabs" id="tabs">
       <button data-t="list">打刻一覧</button>
       <button data-t="export">締め・書き出し</button>
+      <button data-t="fixes">修正申請</button>
       <button data-t="staff">職員</button>
       <button data-t="data">データ・設定</button>
     </nav>
@@ -312,9 +372,30 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
         <p id="eProg" class="sub"></p>
       </div>
       <div class="card">
+        <h2>③ 修正申請CSV</h2>
+        <p>職員が「修正」ボタンから出した申請の中身（修正前→修正後・理由・連絡）です。集計用CSVでは「修正（FIX）」の行として件数だけがわかります。</p>
+        <p id="eFixCount" class="big"></p>
+        <button id="eFix" class="primary">修正申請CSVを書き出す</button>
+      </div>
+      <div class="card">
         <h2>書き出し履歴</h2>
         <div id="eLog" class="sub"></div>
       </div>
+    </div>
+
+    <div class="tab" id="t-fixes">
+      <div class="card">
+        <div class="row">
+          <label>対象月<input type="month" id="fMonth"></label>
+          <button id="fGo" class="primary">表示</button>
+        </div>
+        <p id="fSum" class="big"></p>
+        <p class="sub">修正申請は自動では反映されません。写真で本人の申請か確認し、Excelで集計するときに直すかどうかを判断してください。</p>
+      </div>
+      <div class="scroll"><table class="tbl">
+        <thead><tr><th>申請日時</th><th>氏名</th><th>修正前</th><th>修正後</th><th>理由</th><th>連絡</th><th>写真</th></tr></thead>
+        <tbody id="fBody"></tbody>
+      </table></div>
     </div>
 
     <div class="tab" id="t-staff">
@@ -386,7 +467,8 @@ const TYPES=[
   {c:'BRK',l:'休憩',    col:'var(--brk)'},
   {c:'RET',l:'休憩戻り',col:'var(--ret)'},
   {c:'GO', l:'外出',    col:'var(--go)'},
-  {c:'BACK',l:'外出戻り',col:'var(--back)'}
+  {c:'BACK',l:'外出戻り',col:'var(--back)'},
+  {c:'FIX', l:'修正',    col:'var(--fix)'}
 ];
 const TL=Object.fromEntries(TYPES.map(t=>[t.c,t.l]));
 const TC=Object.fromEntries(TYPES.map(t=>[t.c,t.col]));
@@ -407,12 +489,13 @@ const jpDate=s=>{const d=parseTs(s.length>10?s:s+' 00:00:00');return `${d.getMon
 // ===== データベース（タブレット内に保存） =====
 let db;
 function openDB(){return new Promise((res,rej)=>{
-  const r=indexedDB.open('dakoku_db',1);
-  r.onupgradeneeded=()=>{const d=r.result;
-    d.createObjectStore('staff',{keyPath:'no'});
-    const s=d.createObjectStore('stamps',{keyPath:'id'});s.createIndex('ts','ts');s.createIndex('no','no');
-    d.createObjectStore('photos',{keyPath:'id'});
-    d.createObjectStore('settings',{keyPath:'k'});};
+  const r=indexedDB.open('dakoku_db',2);
+  r.onupgradeneeded=()=>{const d=r.result,has=n=>d.objectStoreNames.contains(n);
+    if(!has('staff'))d.createObjectStore('staff',{keyPath:'no'});
+    if(!has('stamps')){const s=d.createObjectStore('stamps',{keyPath:'id'});s.createIndex('ts','ts');s.createIndex('no','no');}
+    if(!has('photos'))d.createObjectStore('photos',{keyPath:'id'});
+    if(!has('settings'))d.createObjectStore('settings',{keyPath:'k'});
+    if(!has('fixes')){const f=d.createObjectStore('fixes',{keyPath:'id'});f.createIndex('ts','ts');}};
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 const store=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
 const pr=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
@@ -496,7 +579,7 @@ function capture(no,now,code){const v=$('video');
   return new Promise(r=>c.toBlob(b=>r(b),'image/jpeg',PHOTO_Q));}
 
 // ===== 打刻画面 =====
-let cur=null,busy=false,lastRec=null,cdTimer=null,cdLeft=0;
+let cur=null,busy=false,lastRec=null,recentRecs=[],cdTimer=null,cdLeft=0;
 // 表示するボタン（管理画面で非表示にした種別を除く。新しく追加した種別は最初から表示される）
 const visibleTypes=()=>{const h=S.hiddenTypes||[];const v=TYPES.filter(t=>!h.includes(t.c));return v.length?v:TYPES.slice(0,1);};
 function renderBtns(){
@@ -523,8 +606,9 @@ async function openStamp(st){
   else{cm.textContent='カメラを起動できませんでした。'+(camErr?'\n'+camErr:'')+(S.allowNoPhoto?'\n写真なしで記録します。':'\n打刻できません。管理者に連絡してください。');cm.classList.add('err');setBtns(S.allowNoPhoto);}
 }
 async function renderLast(no){
-  const rs=await pr(store('stamps').index('no').getAll(IDBKeyRange.only(no)));
-  lastRec=rs.reduce((a,b)=>!a||b.ts>a.ts?b:a,null);
+  const rs=(await pr(store('stamps').index('no').getAll(IDBKeyRange.only(no)))).filter(r=>r.type!=='FIX');
+  recentRecs=rs.sort((a,b)=>a.ts<b.ts?1:-1).slice(0,6);
+  lastRec=recentRecs[0]||null;
   $('lastStamp').textContent=lastRec?`前回の打刻：${jpDate(lastRec.ts)} ${lastRec.ts.slice(11,16)}　${TL[lastRec.type]||lastRec.type}`:'前回の打刻：なし';}
 
 $('btns').addEventListener('click',e=>{const b=e.target.closest('.sbtn');if(b&&!b.disabled)doStamp(b.dataset.c);});
@@ -545,17 +629,102 @@ async function doStamp(code){
   try{await saveStamp(rec,blob);}
   catch(e){await info(`<h3>記録できませんでした</h3><p>${esc(e.message||e)}</p><p>もう一度押してください。続く場合は管理者に連絡してください。</p>`);busy=false;return;}
   clearInterval(cdTimer);
+  if(code==='FIX'){openFix(st,rec,blob);return;}
+  showDone(st,rec,blob,TL[code]);}
+function showDone(st,rec,blob,label){
+  const code=rec.type,ts=rec.ts;
+  show('stamp');
   const img=$('doneImg');if(img.src)URL.revokeObjectURL(img.src);
   if(blob){img.src=URL.createObjectURL(blob);img.style.display='';}else{img.removeAttribute('src');img.style.display='none';}
   $('done').style.setProperty('--c',TC[code]);
-  $('doneLabel').textContent=TL[code];
+  $('doneLabel').textContent=label;
   $('doneTime').textContent=`${jpDate(ts)} ${ts.slice(11,16)}`;
   $('doneName').textContent=st.name+' さん';
   $('done').classList.add('on');
   setTimeout(()=>{if(cur===st)backToStandby();},3000);
 }
-function backToStandby(){cur=null;busy=false;clearInterval(cdTimer);scheduleCamStop();show('standby');scan.value='';keepFocus();}
+function backToStandby(){cur=null;busy=false;clearInterval(cdTimer);clearInterval(fxTimer);scheduleCamStop();show('standby');scan.value='';keepFocus();}
 $('backBtn').onclick=backToStandby;
+
+// ===== 修正の申請 =====
+const KB_OPT=[['IN','出勤'],['OUT','退勤'],['OTHER','その他'],['NONE','打刻していない']];
+const KA_OPT=[['IN','出勤'],['OUT','退勤'],['OTHER','その他']];
+const R_OPT=[['ERR','打刻誤り'],['FORGOT','打刻忘れ'],['OTHER','その他']];
+const FX_LABEL={IN:'出勤',OUT:'退勤',OTHER:'その他',NONE:'打刻していない',ERR:'打刻誤り',FORGOT:'打刻忘れ'};
+const FIX_IDLE_SEC=180;
+let fx=null,fxTimer=null,fxLeft=0;
+function segBuild(el,opts,onPick){el.innerHTML=opts.map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join('');
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;segSet(el,b.dataset.v);onPick&&onPick(b.dataset.v);};}
+function segSet(el,v){for(const b of el.children)b.classList.toggle('sel',b.dataset.v===v);el.dataset.val=v||'';}
+const segVal=el=>el.dataset.val||'';
+function fxOther(){
+  $('fxKBo').classList.toggle('on',segVal($('fxKB'))==='OTHER');
+  $('fxKAo').classList.toggle('on',segVal($('fxKA'))==='OTHER');
+  $('fxRo').classList.toggle('on',segVal($('fxR'))==='OTHER');
+  $('fxDTB').classList.toggle('off',segVal($('fxKB'))==='NONE');}
+segBuild($('fxKB'),KB_OPT,v=>{for(const b of $('fxRecent').querySelectorAll('button'))b.classList.remove('sel');fx&&(fx.origId='');
+  if(v==='NONE'&&!segVal($('fxR')))segSet($('fxR'),'FORGOT');fxOther();});
+segBuild($('fxKA'),KA_OPT,fxOther);
+segBuild($('fxR'),R_OPT,fxOther);
+function openFix(st,rec,blob){
+  fx={st,rec,origId:''};
+  show('fix');window.scrollTo(0,0);$('fix').scrollTop=0;
+  const img=$('fxImg');if(img.src)URL.revokeObjectURL(img.src);
+  if(blob){img.src=URL.createObjectURL(blob);img.style.display='';}else{img.removeAttribute('src');img.style.display='none';}
+  $('fxWho').textContent=`${st.name} さん（職員番号 ${st.no}）`;
+  for(const id of ['fxKB','fxKA','fxR'])segSet($(id),'');
+  for(const id of ['fxKBo','fxKAo','fxRo','fxMemo','fxTB','fxTA'])$(id).value='';
+  $('fxDB').value=$('fxDA').value=rec.date;$('fxErr').textContent='';
+  $('fxRecent').innerHTML=recentRecs.length?'<span>最近の打刻から選べます（押すと①に入ります）</span>'+recentRecs.map((r,i)=>`<button type="button" data-i="${i}">${jpDate(r.ts)} ${r.ts.slice(11,16)} ${esc(TL[r.type]||r.type)}</button>`).join(''):'';
+  fxOther();fxLeft=FIX_IDLE_SEC;paintFxCd();clearInterval(fxTimer);
+  fxTimer=setInterval(()=>{if(modalOpen)return;fxLeft--;paintFxCd();if(fxLeft<=0)fxFinish('未入力（時間切れ）');},1000);}
+const paintFxCd=()=>{$('fxCd').textContent=`操作がないと ${fxLeft} 秒で終了します（「修正」を押した記録は残ります）`;};
+$('fix').addEventListener('pointerdown',e=>{fxLeft=FIX_IDLE_SEC;if(!e.target.closest('#fxSend'))$('fxErr').textContent='';});
+$('fix').addEventListener('input',()=>{fxLeft=FIX_IDLE_SEC;});
+$('fxRecent').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const r=recentRecs[+b.dataset.i];
+  for(const x of $('fxRecent').querySelectorAll('button'))x.classList.toggle('sel',x===b);
+  if(r.type==='IN'||r.type==='OUT'){segSet($('fxKB'),r.type);$('fxKBo').value='';}else{segSet($('fxKB'),'OTHER');$('fxKBo').value=TL[r.type]||r.type;}
+  $('fxDB').value=r.date;$('fxTB').value=r.ts.slice(11,16);fx.origId=r.id;fxOther();});
+function fxCollect(){
+  const kb=segVal($('fxKB')),ka=segVal($('fxKA')),rs=segVal($('fxR'));
+  return {kb,kbOther:kb==='OTHER'?$('fxKBo').value.trim():'',dtb:kb&&kb!=='NONE'&&$('fxDB').value&&$('fxTB').value?`${$('fxDB').value} ${$('fxTB').value}`:'',
+    ka,kaOther:ka==='OTHER'?$('fxKAo').value.trim():'',dta:$('fxDA').value&&$('fxTA').value?`${$('fxDA').value} ${$('fxTA').value}`:'',
+    reason:rs,reasonOther:rs==='OTHER'?$('fxRo').value.trim():'',memo:$('fxMemo').value.trim()};}
+async function fxSave(status){
+  const d=fxCollect(),r=fx.rec;
+  await putOne('fixes',{id:r.id,no:r.no,name:r.name,ts:r.ts,date:r.date,status,...d,origId:fx.origId});}
+async function fxFinish(status){if(!fx)return;clearInterval(fxTimer);
+  try{await fxSave(status);}catch{}
+  fx=null;backToStandby();}
+$('fxCancel').onclick=async()=>{const r=await ask({html:'<h3>申請をやめますか？</h3><p>「修正」ボタンを押した記録は残ります。</p>',ok:'やめる',cancel:'入力に戻る'});
+  if(r.ok)fxFinish('未入力（取りやめ）');};
+$('fxSend').onclick=async()=>{
+  const d=fxCollect(),miss=[];
+  if(!d.kb)miss.push('①の種類');
+  else if(d.kb==='OTHER'&&!d.kbOther)miss.push('①の「その他」の内容');
+  if(d.kb&&d.kb!=='NONE'&&!d.dtb)miss.push('①の日付と時刻');
+  if(!d.ka)miss.push('②の種類');
+  else if(d.ka==='OTHER'&&!d.kaOther)miss.push('②の「その他」の内容');
+  if(!d.dta)miss.push('②の日付と時刻');
+  if(!d.reason)miss.push('③の理由');
+  else if(d.reason==='OTHER'&&!d.reasonOther)miss.push('③の「その他」の理由');
+  if(miss.length){$('fxErr').textContent='入力してください：'+miss.join('、');return;}
+  $('fxErr').textContent='';clearInterval(fxTimer);
+  try{await fxSave('入力済み');}catch(e){info(`<h3>保存できませんでした</h3><p>${esc(e.message||e)}</p>`);return;}
+  const {st,rec}=fx;fx=null;
+  const img=$('fxImg');const blobUrl=img.src||'';
+  cur=st;showDoneFix(st,rec,blobUrl);};
+function showDoneFix(st,rec,url){
+  show('stamp');const img=$('doneImg');
+  if(url){img.src=url;img.style.display='';}else{img.removeAttribute('src');img.style.display='none';}
+  $('done').style.setProperty('--c',TC.FIX);$('doneLabel').textContent='修正を申請しました';
+  $('doneTime').textContent=`${jpDate(rec.ts)} ${rec.ts.slice(11,16)}`;$('doneName').textContent=st.name+' さん';
+  $('done').classList.add('on');setTimeout(()=>{if(cur===st)backToStandby();},3000);}
+const fxText=(k,o)=>k==='OTHER'?'その他：'+(o||''):(FX_LABEL[k]||'');
+const fxDisp=dt=>dt?dt.slice(5).replace('-','/'):'';
+async function fixesBetween(from,to){return pr(store('fixes').index('ts').getAll(IDBKeyRange.bound(from+' 00:00:00',to+' 23:59:59')));}
+function fixRows(list){return [['記録ID','申請日時','職員番号','氏名','入力状況','修正前_種別','修正前_日時','修正後_種別','修正後_日時','理由','連絡事項','元の打刻の記録ID'],
+  ...list.map(f=>[f.id,f.ts,f.no,f.name,f.status,fxText(f.kb,f.kbOther),f.dtb||'',fxText(f.ka,f.kaOther),f.dta||'',fxText(f.reason,f.reasonOther),f.memo||'',f.origId||''])];}
 
 // ===== 管理画面 =====
 $('adminBtn').onclick=async()=>{
@@ -583,7 +752,7 @@ $('exitAdmin').onclick=()=>{thumbUrls.forEach(u=>URL.revokeObjectURL(u));thumbUr
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t);});
 function tab(t){for(const b of $('tabs').children)b.classList.toggle('sel',b.dataset.t===t);
   for(const p of document.querySelectorAll('.tab'))p.classList.toggle('on',p.id==='t-'+t);
-  ({list:renderList,export:renderExport,staff:renderStaff,data:renderData})[t]();}
+  ({list:renderList,export:renderExport,fixes:renderFixes,staff:renderStaff,data:renderData})[t]();}
 
 // --- 打刻一覧
 let thumbUrls=[];
@@ -609,11 +778,12 @@ $('eMonth').onchange=()=>{if($('eMonth').value){setMonth($('eMonth').value);refr
 $('eFrom').onchange=$('eTo').onchange=refreshCount;
 async function refreshCount(){const f=$('eFrom').value,t=$('eTo').value;if(!f||!t)return [];
   const rs=await stampsBetween(f,t);
-  $('eCount').textContent=`対象の打刻：${rs.length}件（写真 ${rs.filter(r=>r.photo).length}枚）`;return rs;}
+  $('eCount').textContent=`対象の打刻：${rs.length}件（写真 ${rs.filter(r=>r.photo).length}枚）`;
+  const fl=await fixesBetween(f,t);$('eFixCount').textContent=`この期間の修正申請：${fl.length}件`;return rs;}
 function fileTag(){const m=$('eMonth').value,f=$('eFrom').value,t=$('eTo').value;
   if(m){const [a,b]=monthRange(m);if(a===f&&b===t)return m;}return `${f}_${t}`;}
 function renderLog(){const l=(S.exports||[]).slice().reverse();
-  $('eLog').innerHTML=l.length?'<ul class="loglist">'+l.map(x=>`<li>${esc(x.at)}　${x.kind==='zip'?'証跡データ':'集計用CSV'}　${esc(x.from)}〜${esc(x.to)}　${x.count}件</li>`).join('')+'</ul>':'まだ書き出していません';}
+  $('eLog').innerHTML=l.length?'<ul class="loglist">'+l.map(x=>`<li>${esc(x.at)}　${x.kind==='zip'?'証跡データ':x.kind==='fix'?'修正申請CSV':'集計用CSV'}　${esc(x.from)}〜${esc(x.to)}　${x.count}件</li>`).join('')+'</ul>':'まだ書き出していません';}
 async function logExport(kind,count){const l=(S.exports||[]).concat({kind,from:$('eFrom').value,to:$('eTo').value,count,at:ymd(new Date())+' '+hms(new Date()).slice(0,5)}).slice(-60);await setS('exports',l);renderLog();}
 const csvCell=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
 const toCsv=rows=>'﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
@@ -626,6 +796,12 @@ $('eCsv').onclick=async()=>{
     ...rs.map(r=>[r.no,r.name,r.date,r.ts.slice(11),r.type,TL[r.type]||r.type,r.photo?'あり':'なし',r.id])];
   download(new Blob([toCsv(rows)],{type:'text/csv'}),`打刻集計_${fileTag()}.csv`);
   await logExport('csv',rs.length);};
+
+$('eFix').onclick=async()=>{
+  const fl=(await fixesBetween($('eFrom').value,$('eTo').value)).sort((a,b)=>a.ts<b.ts?-1:1);
+  if(!fl.length){info('<p>この期間の修正申請はありません。</p>');return;}
+  download(new Blob([toCsv(fixRows(fl))],{type:'text/csv'}),`修正申請_${fileTag()}.csv`);
+  await logExport('fix',fl.length);};
 
 // ZIP（無圧縮）を作る
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
@@ -661,14 +837,34 @@ $('eZip').onclick=async()=>{
     const rows=[['記録ID','職員番号','氏名','打刻日時','種別コード','種別','写真ファイル名'],
       ...rs.map(r=>[r.id,r.no,r.name,r.ts,r.type,TL[r.type]||r.type,r.photo?'photos/'+r.photoFile:''])];
     const files=[{name:'dakoku_kiroku.csv',blob:new Blob([toCsv(rows)])}];
+    const fl=(await fixesBetween($('eFrom').value,$('eTo').value)).sort((a,b)=>a.ts<b.ts?-1:1);
+    if(fl.length)files.push({name:'shusei_shinsei.csv',blob:new Blob([toCsv(fixRows(fl))])});
+    const nCsv=files.length;
     let miss=0;
     for(const r of rs){if(!r.photo)continue;const p=await getOne('photos',r.id);if(p)files.push({name:'photos/'+r.photoFile,blob:p.blob});else miss++;}
     const zip=await makeZip(files,(i,n)=>{$('eProg').textContent=`ZIPを作成中… ${i} / ${n}`;});
     download(zip,`打刻証跡_${fileTag()}.zip`);
-    $('eProg').textContent=`書き出しました（打刻 ${rs.length}件・写真 ${files.length-1}枚${miss?`・見つからない写真 ${miss}枚`:''}・${(zip.size/1048576).toFixed(1)} MB）`;
+    $('eProg').textContent=`書き出しました（打刻 ${rs.length}件・写真 ${files.length-nCsv}枚${miss?`・見つからない写真 ${miss}枚`:''}・${(zip.size/1048576).toFixed(1)} MB）`;
     await logExport('zip',rs.length);
   }catch(e){$('eProg').textContent='';info(`<h3>書き出しに失敗しました</h3><p>${esc(e.message||e)}</p>`);}
   btn.disabled=false;};
+
+// --- 修正申請
+async function renderFixes(){
+  thumbUrls.forEach(u=>URL.revokeObjectURL(u));thumbUrls=[];
+  if(!$('fMonth').value){const d=new Date();$('fMonth').value=`${d.getFullYear()}-${pad2(d.getMonth()+1)}`;}
+  const [a,b]=monthRange($('fMonth').value);
+  const list=(await fixesBetween(a,b)).sort((x,y)=>x.ts<y.ts?-1:1);
+  const done=list.filter(f=>f.status==='入力済み').length;
+  $('fSum').textContent=`${$('fMonth').value.replace('-','年')}月の修正申請：${list.length}件（入力済み ${done}件・未入力 ${list.length-done}件）`;
+  $('fBody').innerHTML=list.map(f=>`<tr><td class="num">${esc(fxDisp(f.ts.slice(0,16)))}</td><td>${esc(f.name)}<br><span class="sub">${esc(f.no)}</span></td>
+    <td>${f.status==='入力済み'?esc(fxText(f.kb,f.kbOther))+'<br><span class="sub">'+esc(fxDisp(f.dtb))+'</span>':'<span class="sub">'+esc(f.status)+'</span>'}</td>
+    <td>${f.status==='入力済み'?'<b>'+esc(fxText(f.ka,f.kaOther))+'</b><br><span class="sub">'+esc(fxDisp(f.dta))+'</span>':''}</td>
+    <td>${esc(fxText(f.reason,f.reasonOther))}</td><td style="white-space:normal;max-width:220px">${esc(f.memo||'')}</td>
+    <td><img class="thumb" data-id="${esc(f.id)}" alt="申請時の写真"></td></tr>`).join('')||'<tr><td colspan="7" class="sub">この月の修正申請はありません</td></tr>';
+  for(const img of $('fBody').querySelectorAll('img[data-id]')){const p=await getOne('photos',img.dataset.id);if(p){const u=URL.createObjectURL(p.blob);thumbUrls.push(u);img.src=u;}else img.replaceWith(Object.assign(document.createElement('span'),{className:'sub',textContent:'なし'}));}}
+$('fGo').onclick=renderFixes;$('fMonth').onchange=renderFixes;
+$('fBody').addEventListener('click',e=>{const img=e.target.closest('img.thumb');if(img&&img.src)ask({html:`<img src="${img.src}" class="bigimg" alt="申請時の写真">`,ok:'閉じる',cancel:null});});
 
 // --- 職員
 function renderStaff(){
@@ -721,8 +917,8 @@ $('dDel').onclick=async()=>{const m=$('dMonth').value;if(!m)return;
   const r=await ask({html:`<h3>データを削除します</h3><p>${m.replace('-','年')}月より前の打刻 <b>${rs.length}件</b>と、その写真を削除します。<b>元に戻せません。</b></p>${un?`<p class="warn">このうち ${un}件は、証跡データ（ZIP）を書き出した記録がありません。</p>`:''}<p>よろしければ「削除」と入力してください。</p>`,ok:'削除する',input:{}});
   if(!r.ok)return;
   if(r.value.trim()!=='削除'){info('<p>入力が一致しなかったため、削除しませんでした。</p>');return;}
-  await new Promise((res,rej)=>{const t=db.transaction(['stamps','photos'],'readwrite');const a=t.objectStore('stamps'),b=t.objectStore('photos');
-    for(const x of rs){a.delete(x.id);b.delete(x.id);}t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});
+  await new Promise((res,rej)=>{const t=db.transaction(['stamps','photos','fixes'],'readwrite');const a=t.objectStore('stamps'),b=t.objectStore('photos'),c=t.objectStore('fixes');
+    for(const x of rs){a.delete(x.id);b.delete(x.id);c.delete(x.id);}t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});
   await renderData();info(`<p>${rs.length}件を削除しました。</p>`);};
 $('cFacSave').onclick=async()=>{await setS('facility',$('cFac').value.trim()||'宿泊所');info('<p>施設名を保存しました。</p>');};
 $('cPinSave').onclick=async()=>{const p=$('cPin').value.trim();
@@ -737,7 +933,7 @@ $('cBtns').addEventListener('change',async e=>{const cb=e.target.closest('input[
 $('cFull').onclick=()=>{const el=document.documentElement;(el.requestFullscreen?el.requestFullscreen():Promise.reject()).catch(()=>info('<p>この環境では全画面表示にできません。</p>'));};
 
 // ===== アプリ化（PWA）：オフライン起動と自動更新 =====
-const APP_VERSION='1.6.0';
+const APP_VERSION='1.7.0';
 const isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
 
 // ===== インストール画面（ブラウザで開いたとき） =====
