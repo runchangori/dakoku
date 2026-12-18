@@ -357,12 +357,12 @@ input,select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(
           <label>開始日<input type="date" id="eFrom"></label>
           <label>終了日<input type="date" id="eTo"></label>
         </div>
-        <p class="sub">月末の夜勤の退勤（翌月1日の朝）も含めたいときは、終了日を翌月1日にしてください。</p>
+        <p class="sub">集計用CSVには、月をまたぐ夜勤を計算できるよう、期間の前後1日（前月の末日と翌月1日）の打刻も自動で含まれます。月末の夜勤明けの退勤が入るよう、書き出しは翌月1日の夜勤明けより後に行ってください。</p>
         <p id="eCount" class="big"></p>
       </div>
       <div class="card">
         <h2>① 集計用CSV（写真なし）</h2>
-        <p>Excelの集計マクロで読み込むためのデータです。1回の打刻が1行になり、職員番号順・時刻順に並びます。</p>
+        <p>Excelの集計マクロで読み込むためのデータです。1回の打刻が1行になり、職員番号順・時刻順に並びます。前後1日の打刻は、「集計区分」の列が「前日（参考）」「翌日（参考）」になります。</p>
         <button id="eCsv" class="primary">集計用CSVを書き出す</button>
       </div>
       <div class="card">
@@ -789,13 +789,20 @@ const csvCell=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'
 const toCsv=rows=>'﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
 
+// 日付文字列(YYYY-MM-DD)に日数を足す
+const addDays=(d,n)=>{const x=new Date(d.slice(0,4),d.slice(5,7)-1,d.slice(8,10));x.setDate(x.getDate()+n);return ymd(x);};
 $('eCsv').onclick=async()=>{
-  const rs=(await refreshCount()).sort((a,b)=>a.no===b.no?(a.ts<b.ts?-1:1):a.no.localeCompare(b.no,'ja',{numeric:true}));
-  if(!rs.length){info('<p>この期間の打刻はありません。</p>');return;}
-  const rows=[['職員番号','氏名','打刻日','打刻時刻','種別コード','種別','写真','記録ID'],
-    ...rs.map(r=>[r.no,r.name,r.date,r.ts.slice(11),r.type,TL[r.type]||r.type,r.photo?'あり':'なし',r.id])];
+  // 集計用CSVは、月をまたぐ夜勤を計算できるように期間の前後1日も含める（集計区分の列で区別する）
+  const f=$('eFrom').value,t=$('eTo').value;if(!f||!t)return;
+  const pf=addDays(f,-1),nt=addDays(t,1);
+  const rs=(await stampsBetween(pf,nt)).sort((a,b)=>a.no===b.no?(a.ts<b.ts?-1:1):a.no.localeCompare(b.no,'ja',{numeric:true}));
+  const inRange=rs.filter(r=>r.date>=f&&r.date<=t).length;
+  if(!inRange){info('<p>この期間の打刻はありません。</p>');return;}
+  const kubun=r=>r.date<f?'前日（参考）':r.date>t?'翌日（参考）':'対象期間';
+  const rows=[['職員番号','氏名','打刻日','打刻時刻','種別コード','種別','写真','記録ID','集計区分'],
+    ...rs.map(r=>[r.no,r.name,r.date,r.ts.slice(11),r.type,TL[r.type]||r.type,r.photo?'あり':'なし',r.id,kubun(r)])];
   download(new Blob([toCsv(rows)],{type:'text/csv'}),`打刻集計_${fileTag()}.csv`);
-  await logExport('csv',rs.length);};
+  await logExport('csv',inRange);};
 
 $('eFix').onclick=async()=>{
   const fl=(await fixesBetween($('eFrom').value,$('eTo').value)).sort((a,b)=>a.ts<b.ts?-1:1);
@@ -933,7 +940,7 @@ $('cBtns').addEventListener('change',async e=>{const cb=e.target.closest('input[
 $('cFull').onclick=()=>{const el=document.documentElement;(el.requestFullscreen?el.requestFullscreen():Promise.reject()).catch(()=>info('<p>この環境では全画面表示にできません。</p>'));};
 
 // ===== アプリ化（PWA）：オフライン起動と自動更新 =====
-const APP_VERSION='1.7.0';
+const APP_VERSION='1.8.0';
 const isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
 
 // ===== インストール画面（ブラウザで開いたとき） =====
